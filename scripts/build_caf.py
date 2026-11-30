@@ -67,10 +67,24 @@ IDR_CNPJ = '75234757000149'
 
 REF = {'2023-11': '2023-11-21', '2024-07': '2024-07-23', '2025-01': '2025-01-06', '2025-10': '2025-10-08'}
 MDA_AGO24 = MDA / 'Dados CAF_DAP' / '20240801.xlsx'
-# IPCA mensal (IBGE, série SGS 433 do BCB) de ago/2024 a set/2025: leva a renda
-# declarada até jul/24 ao nível de preços de out/25.
-IPCA_AGO24_SET25 = [-0.02, 0.44, 0.56, 0.39, 0.52, 0.16, 1.31, 0.56, 0.43, 0.26, 0.24, 0.26, -0.11, 0.48]
-IPCA = float(np.prod([1 + v / 100 for v in IPCA_AGO24_SET25]))
+# IPCA mensal (IBGE, série SGS 433 do BCB) desde ago/2024: leva a renda declarada
+# até jul/24 ao nível de preços da referência (meses de ago/24 até o anterior a ela).
+IPCA_MES = dict(zip(
+    [f'{a}-{m:02d}' for a in (2024, 2025, 2026) for m in range(1, 13)][7:7 + 27],
+    [-0.02, 0.44, 0.56, 0.39, 0.52, 0.16, 1.31, 0.56, 0.43, 0.26, 0.24, 0.26, -0.11, 0.48,
+     0.09, 0.18, 0.33, 0.33, 0.70, 0.88, 0.67, 0.58, 0.16, 0.07, -0.32, 0.82, 0.14]))
+
+
+def ipca_ate(ref: str) -> float:
+    """Fator do IPCA de ago/24 até o mês anterior a `ref` (AAAA-MM-DD)."""
+    a, m = int(ref[:4]), int(ref[5:7])
+    anterior = f'{a - (m == 1)}-{(m - 2) % 12 + 1:02d}'
+    if anterior not in IPCA_MES:
+        sys.exit(f'IPCA sem o mês anterior a {ref}: acrescente em IPCA_MES (BCB SGS 433)')
+    return float(np.prod([1 + v / 100 for k, v in IPCA_MES.items() if k <= anterior]))
+
+
+IPCA = ipca_ate('2025-10-08')
 VENCE_DIAS = 182
 
 # Produto principal da família (maior renda dentro do estabelecimento) -> cor no mapa.
@@ -187,7 +201,9 @@ def _demo():
 
 # ------------------------------------------------------------ leitura
 
-def ler25():
+def ler25(api=None):
+    """Extração de out/25; com `api` (pasta da coleta no sistema do MDA), as famílias
+    recoletadas trocam as da extração e as novas entram (ver caf_api.py)."""
     r = lambda n: pd.read_csv(E25 / n, dtype=str, keep_default_na=False, encoding='utf-8')
     dados = r('01 - DADOS_CAF.csv')
     pronaf = dados.groupby('nr_caf').ds_tipo_enquadramento_renda.apply(
@@ -200,6 +216,19 @@ def ler25():
     areas = r('05 - AREA.csv')
     mo = r('06 - MAO_DE_OBRA.csv').drop_duplicates('nr_caf').set_index('nr_caf')
     prod = r('07 - PRODUCAO.csv')
+    if api is not None:
+        from caf_api import emissores_gerados, ler_api
+        novo, stat = ler_api(api / 'detalhes', emissores_gerados(api), dados)
+        novo['mo'].columns = mo.columns
+        ids = set(novo['dados'].index)
+        print(f'  coleta MDA: {stat["ok"]} famílias de {stat["arquivos"]} arquivos '
+              f'({len(ids & set(dados.index))} trocadas, {len(ids - set(dados.index))} novas); sem cadastro {stat["erros"]}')
+        tira = lambda df: df[~df.index.isin(ids)] if df.index.name == 'nr_caf' else df[~df.nr_caf.isin(ids)]
+        dados, esp, end, mo = (pd.concat([tira(a), novo[k]]) for a, k in ((dados, 'dados'), (esp, 'esp'), (end, 'end'), (mo, 'mo')))
+        membros, areas, prod = (pd.concat([tira(a), novo[k]], ignore_index=True)
+                                for a, k in ((membros, 'membros'), (areas, 'areas'), (prod, 'prod')))
+        dados.index.name = esp.index.name = end.index.name = mo.index.name = 'nr_caf'
+        dados['pronaf'] = dados.pronaf.map(lambda v: v if isinstance(v, list) else [])
     areas['ha'] = pd.to_numeric(areas.nr_area, errors='coerce').where(areas.ds_tipo_unidade_medida == 'ha', 0).fillna(0)
     areas['lat'] = pd.to_numeric(areas.nr_latitude, errors='coerce')
     areas['lon'] = pd.to_numeric(areas.nr_longitude, errors='coerce')
@@ -547,7 +576,14 @@ def ficha_familias(ids, dados, membros, esp, end, areas, mo, prod, f, f24, loc, 
 # ------------------------------------------------------------ main
 
 def main():
+    global IPCA
     _demo()
+    # --api PASTA [--ref AAAA-MM-DD]: PASTA com os CSVs "CAFs gerados" e detalhes/caf-detalhes-*.json.
+    # A chave '2025-10' segue sendo "a referência atual" (o painel rotula pela data em meta.referencia).
+    api = Path(sys.argv[sys.argv.index('--api') + 1]) if '--api' in sys.argv else None
+    if api is not None:
+        REF['2025-10'] = sys.argv[sys.argv.index('--ref') + 1] if '--ref' in sys.argv else date.today().isoformat()
+        IPCA = ipca_ate(REF['2025-10'])
     ref = date.fromisoformat(REF['2025-10'])
     mun = gpd.read_file(PUB / 'municipios-pr.geojson').to_crs('EPSG:4674')
     mun_geom = {str(r.CD_MUN): r.geometry.buffer(0.01) for r in mun.itertuples()}  # ~1 km de folga na divisa
@@ -559,7 +595,7 @@ def main():
     regionais = json.loads((PUB / 'regionais-idr-pr.geojson').read_text(encoding='utf-8'))['features']
 
     print('lendo 2025...')
-    dados, membros, esp, end, areas, mo, prod = ler25()
+    dados, membros, esp, end, areas, mo, prod = ler25(api)
     print('lendo 2024, DAP e séries MDA...')
     f24 = ler24()
     dap23, dap_mda = ler_dap(), ler_dap_mda()
@@ -608,7 +644,9 @@ def main():
     estado = recorte(mun_geom)
 
     PRIV.mkdir(parents=True, exist_ok=True)
-    meta = {'fonte': 'MDA · CAF, extração entregue ao IDR-Paraná', 'referencia': REF['2025-10'],
+    fonte = 'MDA · CAF, extração entregue ao IDR-Paraná' + (
+        '' if api is None else f' (out/25) atualizada pelo sistema do MDA em {REF["2025-10"]}')
+    meta = {'fonte': fonte, 'referencia': REF['2025-10'],
             'anterior': REF['2024-07'], 'ipca': round(IPCA, 4), 'vence_dias': VENCE_DIAS, 'grupos': GRUPOS}
     dump = lambda p, o: p.write_text(json.dumps(o, ensure_ascii=False, separators=(',', ':'), allow_nan=False), encoding='utf-8')
     dump(PRIV / 'caf-municipios.json', {**meta, 'estado': estado, 'municipios': municipios, 'regionais': regs})
@@ -638,7 +676,7 @@ def main():
           f'{len(list(OUT_DIR.iterdir()))} arquivos de município')
     print(f'  série CAF {e["caf"]} · DAP {e["dap"]} · famílias {e["familias"]}')
     print(f'  renda mediana {e["renda"]} · painel {e["painel"]}')
-    print(f'  IPCA ago/24-set/25 {IPCA:.4f} · vencem em {VENCE_DIAS} d: {e["vencer"]}')
+    print(f'  IPCA ago/24 até o mês anterior a {REF['2025-10']} {IPCA:.4f} · vencem em {VENCE_DIAS} d: {e["vencer"]}')
     print(f'  posse {e["posse"]}')
     print(f'  área {e["area"]} · mão de obra {e["mo"]}')
     print(f'  produtos ({e["n_produtos"]}): {[(t["p"], t["n"]) for t in e["produtos"]]}')
