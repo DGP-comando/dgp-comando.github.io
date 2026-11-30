@@ -26,6 +26,7 @@ reexecutar não repete consulta.
     py -3 scripts/build_caf_pj.py
 """
 import json
+import os
 import math
 import re
 import time
@@ -43,7 +44,8 @@ PJ = E25.parent.parent / 'CAFS - PJ' / 'ARQUIVOS'
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / '.gev-cache' / 'geocode-caf-pj.json'
 OUT = PRIV / 'caf-pj.json'
-UA = 'datageo-pr/1.0 (geocodificação de CAF PJ; avnerpaesgomes@gmail.com)'
+# Contato exigido pela política do Nominatim: definir DATAGEO_CONTATO (e-mail) no ambiente.
+UA = f"datageo-pr/1.0 (geocodificação de CAF PJ; {os.environ.get('DATAGEO_CONTATO', 'https://github.com/datageoparana')})"
 TIPOS = ['Associação', 'Cooperativa Singular', 'Cooperativa Central', 'Empreendimento Familiar']
 
 
