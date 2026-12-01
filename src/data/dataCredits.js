@@ -85,6 +85,13 @@ export const DATA_CREDITS = [
       'cruzado com as outorgas do IAT e da ANA',
   },
   {
+    key: 'ms-sisagua',
+    html:
+      'Captação, população abastecida e qualidade da água para consumo humano: ' +
+      '<a href="https://dadosabertos.saude.gov.br/dataset?q=sisagua" target="_blank" rel="noopener">Ministério da Saúde · SISAGUA/VIGIAGUA</a>, ' +
+      'soluções individuais (SAI) só agregadas por município',
+  },
+  {
     key: 'receita-cnpj',
     html:
       'Empresas do agro: ' +

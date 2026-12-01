@@ -36,6 +36,7 @@ import { getColetores } from './data/coletoresEsporos.js';
 import { secaoCaf } from './datageoCaf.js';
 import { getAspectosFisicos } from './data/aspectosFisicos.js';
 import { getOttobacias } from './data/ottobacias.js';
+import { FORMAS, getVigiagua } from './data/vigiagua.js';
 import { registrar } from './data/acessoLog.js';
 
 const esc = (t) =>
@@ -680,6 +681,44 @@ const SECTIONS = [
       '<div class="fx-dim">IAT/GeoPR · SIA + SGA · inclui dispensas e declarações de inexigibilidade · consulta ao vivo · pontos na camada Licenciamento ambiental</div>');
   },
 
+  /**
+   * VIGIAGUA/SISAGUA (Ministério da Saúde): população por forma de
+   * abastecimento e, nos últimos 12 meses, quanto das análises do setor saúde
+   * ficou fora do padrão da Portaria GM/MS 888/2021. Município e regional.
+   */
+  function vigiagua({ vig: va }) {
+    if (!va) return null;
+    const NOME = { SAA: 'Rede (SAA)', SAC: 'Coletiva (SAC)', SAI: 'Individual (SAI)' };
+    const formas = FORMAS.filter((f) => va.pop[f] || va.vig[f]);
+    const popTotal = formas.reduce((a, f) => a + (va.pop[f]?.pop ?? 0), 0);
+    const rows = [];
+    if (popTotal) {
+      rows.push(`<div>População abastecida (cadastro ${esc(va.anoCadastro)}): <b>${fmtN(popTotal)}</b> · ` +
+        formas.filter((f) => va.pop[f]).map((f) => `${f} <b>${fmtN(va.pop[f].pop)}</b> <span class="fx-dim">(${fmtN(va.pop[f].n)})</span>`).join(' · ') +
+        '</div>');
+    }
+    if (va.captacao.sup + va.captacao.sub) {
+      rows.push(`<div>Pontos de captação: <b>${fmtN(va.captacao.sup + va.captacao.sub)}</b> ` +
+        `<span class="fx-dim">(${fmtN(va.captacao.sub)} subterrâneos · ${fmtN(va.captacao.sup)} superficiais)</span></div>`);
+    }
+    const pct = (par) => (par?.[0] ? `<b>${fmtPct(par[1], par[0])}</b> <span class="fx-dim">de ${fmtN(par[0])}</span>` : '<span class="fx-dim">—</span>');
+    const comVig = formas.filter((f) => va.vig[f]);
+    if (comVig.length) {
+      const ini = va.periodo.inicio.split('-').reverse().join('/');
+      const fim = va.periodo.fim.split('-').reverse().join('/');
+      rows.push(`<div class="fx-sub">Vigilância ${esc(ini)} a ${esc(fim)} · % das análises fora do padrão</div>`);
+      for (const f of comVig) {
+        const v = va.vig[f];
+        rows.push(`<div><b>${NOME[f]}</b> · ${fmtN(v.amostras)} amostras<br>E. coli ${pct(v.ec)} · coliformes ${pct(v.ct)} · ` +
+          `turbidez &gt; 5 uT ${pct(v.tu)}${f === 'SAI' ? '' : ` · cloro &lt; 0,2 mg/L ${pct(v.cl)}`}</div>`);
+      }
+    } else {
+      rows.push('<div class="fx-dim">Sem análises de vigilância nos últimos 12 meses</div>');
+    }
+    rows.push(`<div class="fx-dim">${esc(va.fonte)} · padrão: Portaria GM/MS 888/2021 · pontos de SAA/SAC na camada Captação para consumo humano</div>`);
+    return section('Água para consumo humano · VIGIAGUA', rows.join(''));
+  },
+
   /** Fontes protegidas pelo IDR (solo-cimento para captação), por tipo e ano. */
   function fontesProtegidas({ fontes }) {
     if (!fontes) return null;
@@ -886,7 +925,7 @@ function ensurePanel() {
     <button class="fx-watch" type="button" aria-pressed="false" hidden>VIGIAR</button>
     <div class="fx-header"><div class="fx-nome"></div><div class="fx-meta"></div></div>
     <div class="fx-body"></div>
-    <div class="fx-fontes">SEAB/DERAL · IBGE · SINESP · TSE 2024 · InfoDengue · FIRMS · INMET · BR-DWGD · ANA · CEMADEN · AQICN · INCRA · SICAR/SFB · MDA · MDS · IAT · IDR · DataGeo PR</div>
+    <div class="fx-fontes">SEAB/DERAL · IBGE · SINESP · TSE 2024 · InfoDengue · FIRMS · INMET · BR-DWGD · ANA · CEMADEN · AQICN · INCRA · SICAR/SFB · MDA · MDS · IAT · IDR · SISAGUA · DataGeo PR</div>
   `;
   document.body.appendChild(_panel);
   _panel.querySelector('.fx-close').addEventListener('click', closeFicha);
@@ -1012,7 +1051,7 @@ export async function openFicha({ ibge, nome, info }) {
   // arquivos estaticos: em paralelo com o Supabase, e sem poder derrubar a
   // ficha (nenhum deles lanca).
   await renderSecoes(panel, seq, async () => {
-    const [ficha, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores] = await Promise.all([
+    const [ficha, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig] = await Promise.all([
       fetchMunicipioFicha(ibge, nome),
       getClimaMunicipio(ibge),
       getCarMunicipio(ibge),
@@ -1032,8 +1071,9 @@ export async function openFicha({ ibge, nome, info }) {
       getExploracoesMunicipios([ibge]),
       getUrsGetec([ibge]),
       getColetores([ibge]),
+      getVigiagua([ibge]),
     ]);
-    return { ficha, info, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores };
+    return { ficha, info, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig };
   });
 }
 
@@ -1085,7 +1125,7 @@ export async function openFichaRegiao({ nome, meta, ibges }) {
   panel.querySelector('.fx-nome').textContent = nome;
   panel.querySelector('.fx-meta').textContent = meta;
   await renderSecoes(panel, seq, async () => {
-    const [ind, car, info, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores] = await Promise.all([
+    const [ind, car, info, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig] = await Promise.all([
       getIndicadores(ibges),
       getCarAgregado(ibges),
       infoAgregada(ibges),
@@ -1103,8 +1143,9 @@ export async function openFichaRegiao({ nome, meta, ibges }) {
       getExploracoesMunicipios(ibges),
       getUrsGetec(ibges),
       getColetores(ibges),
+      getVigiagua(ibges),
     ]);
-    return { ficha: {}, info, car, ind, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores };
+    return { ficha: {}, info, car, ind, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig };
   });
 }
 

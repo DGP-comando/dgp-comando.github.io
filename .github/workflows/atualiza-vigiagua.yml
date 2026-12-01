@@ -1,0 +1,54 @@
+# Atualiza todo mês o VIGIAGUA/SISAGUA do Ministério da Saúde (pontos de captação,
+# população abastecida e análises de vigilância dos últimos 12 meses), via
+# scripts/build_vigiagua.py, que baixa ~500 MB de zips nacionais do S3 do
+# OpenDataSUS e filtra o PR. O script aborta sem gravar se o resultado vier abaixo
+# dos mínimos. Só faz commit se algo mudou e então dispara o deploy (push com
+# GITHUB_TOKEN não aciona deploy-pages.yml).
+name: Atualiza dados VIGIAGUA
+
+on:
+  schedule:
+    - cron: '0 10 5 * *' # dia 5, 07h de Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: atualiza-dados
+  cancel-in-progress: false
+
+jobs:
+  vigiagua:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - run: pip install pandas geopandas shapely
+
+      - run: python scripts/build_vigiagua.py
+        env:
+          PYTHONUTF8: '1'
+
+      - name: Commit se mudou e dispara deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ARQS='public/data/vigiagua-captacao-pr.geojson public/data/vigiagua-municipios.json'
+          if git diff --quiet -- $ARQS; then
+            echo "VIGIAGUA sem mudança."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add $ARQS
+          git commit -m 'chore: atualiza dados VIGIAGUA (SISAGUA/MS)'
+          git pull --rebase
+          git push
+          gh workflow run deploy-pages.yml --ref main
