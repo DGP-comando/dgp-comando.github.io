@@ -139,6 +139,10 @@ transaction quota. Requires a free `FIRMS_MAP_KEY`
 (https://firms.modaps.eosdis.nasa.gov/api/map_key/); the layer is empty without it.
 The former bundled 2026-05-25 snapshot was removed 2026-07-16.
 
+### INPE Programa Queimadas
+
+Camada "Focos de calor INPE (Programa Queimadas)" (grupo Ambiente) e seção "Focos de calor · INPE" das fichas municipal e regional. **Lidos ao vivo** do WFS público do TerraBrasilis (`https://terrabrasilis.dpi.inpe.br/queimadas/geoserver/ows`, CORS aberto, sem chave), nada fica no repositório: `src/data/queimadasInpe.js`. Camadas `dados_abertos:focos_ano_atual_br_todosats` (todos os satélites; o mapa mostra 7 dias) e `..._satref` (satélite de referência do INPE, a contagem comparável que as fichas destacam), mais `focos_<ano>_br_*` quando a janela de 30 dias cruza a virada do ano. Filtro do PR `id_1=41`; `id_2` é o código IBGE do município; `-999` = sem dado. Dado público do INPE, citar "INPE · Programa Queimadas".
+
 ### Natural Earth physical regions (`natural_earth/`)
 
 Curated from the **Natural Earth 10m physical vectors** (https://www.naturalearthdata.com/ —

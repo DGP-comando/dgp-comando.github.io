@@ -156,14 +156,14 @@ function encode(state) {
 
 test('production registry is exact, canonical, and rejects incomplete contracts', async () => {
   assert.equal(validateLayerStateRegistry(), true);
-  // 16 camadas de contexto do GEV (em ordem alfabética) seguidas das 89 do
+  // 16 camadas de contexto do GEV (em ordem alfabética) seguidas das 90 do
   // DataGeo (prefixo datageo-, na ordem em que os tokens foram atribuídos).
   const gev = REGISTERED_LAYER_IDS.filter((id) => !id.startsWith('datageo-'));
   const datageo = REGISTERED_LAYER_IDS.filter((id) => id.startsWith('datageo-'));
   assert.equal(gev.length, 16);
-  assert.equal(datageo.length, 89);
-  assert.equal(REGISTERED_LAYER_IDS.length, 105);
-  assert.equal(new Set(REGISTERED_LAYER_IDS).size, 105);
+  assert.equal(datageo.length, 90);
+  assert.equal(REGISTERED_LAYER_IDS.length, 106);
+  assert.equal(new Set(REGISTERED_LAYER_IDS).size, 106);
   assert.deepEqual(gev, [...gev].sort());
   assert.deepEqual(REGISTERED_LAYER_IDS, [...gev, ...datageo]);
   assert.throws(

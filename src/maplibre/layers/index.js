@@ -31,6 +31,7 @@ import vigiagua from './vigiagua.js';
 import cnpjAgro from './cnpjAgro.js';
 import cnesSaude from './cnesSaude.js';
 import umidadeSolo from './umidadeSolo.js';
+import queimadasInpe from './queimadasInpe.js';
 import gdSolar from './gdSolar.js';
 import elNino from './elNino.js';
 
@@ -38,7 +39,7 @@ export const LAYER_ORDER = [
   'datageo-municipios',
   'datageo-terras-indigenas', 'datageo-quilombolas', 'datageo-assentamentos', 'datageo-faxinais-territorios',
   'datageo-faxinais', 'datageo-ucs-federais',
-  'datageo-ucs-estaduais', 'datageo-outorgas', 'datageo-pivos', 'datageo-vigiagua', 'datageo-umidade-solo', 'datageo-licenciamento', 'datageo-regionais-idr',
+  'datageo-ucs-estaduais', 'datageo-outorgas', 'datageo-pivos', 'datageo-vigiagua', 'datageo-umidade-solo', 'datageo-licenciamento', 'datageo-queimadas-inpe', 'datageo-regionais-idr',
   // Grupo IDR-Paraná: unidades (escritórios) primeiro, estações de pesquisa em seguida.
   'datageo-unidades-idr', 'datageo-estacoes-idr', 'datageo-fontes-protegidas',
   'datageo-associacoes', 'datageo-cnes-saude', 'datageo-equipamentos-suas',
@@ -96,6 +97,7 @@ const all = [
   ...cnpjAgro,
   ...cnesSaude,
   ...umidadeSolo,
+  ...queimadasInpe,
   ...gdSolar,
   ...elNino,
 ];

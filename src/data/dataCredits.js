@@ -85,6 +85,13 @@ export const DATA_CREDITS = [
       'cruzado com as outorgas do IAT e da ANA',
   },
   {
+    key: 'inpe-queimadas',
+    html:
+      'Focos de calor e resumos das fichas: ' +
+      '<a href="https://terrabrasilis.dpi.inpe.br/queimadas/portal/" target="_blank" rel="noopener">INPE · Programa Queimadas</a> ' +
+      '(WFS de dados abertos do TerraBrasilis, ao vivo)',
+  },
+  {
     key: 'ms-sisagua',
     html:
       'Captação, população abastecida e qualidade da água para consumo humano: ' +

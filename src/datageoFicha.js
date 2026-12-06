@@ -37,6 +37,7 @@ import { secaoCaf } from './datageoCaf.js';
 import { getAspectosFisicos } from './data/aspectosFisicos.js';
 import { getOttobacias } from './data/ottobacias.js';
 import { FORMAS, getVigiagua } from './data/vigiagua.js';
+import { getQueimadasInpe } from './data/queimadasInpe.js';
 import { registrar } from './data/acessoLog.js';
 
 const esc = (t) =>
@@ -512,7 +513,7 @@ const SECTIONS = [
     const rows = [];
     if (focos) {
       rows.push(
-        `<div>Focos de calor: <b>${focos.d7}</b> em 7 dias · <b>${focos.d30}</b> em 30 dias</div>`,
+        `<div>Focos de calor (NASA FIRMS): <b>${focos.d7}</b> em 7 dias · <b>${focos.d30}</b> em 30 dias</div>`,
       );
     }
     for (const a of anomalias) {
@@ -522,6 +523,46 @@ const SECTIONS = [
       );
     }
     return section('Ambiente · FIRMS + detector', rows.join(''));
+  },
+
+  /**
+   * Focos de calor do INPE (Programa Queimadas), 30 dias, ao vivo. Destaque =
+   * satélite de referência (série comparável); todos os satélites, último foco
+   * e máximos em seguida; na regional, os municípios com mais focos.
+   */
+  function queimadasInpe({ inpe }) {
+    if (!inpe) return null;
+    const { ref, todos, municipios, regional } = inpe;
+    const quando = (ms) => new Date(ms).toLocaleString('pt-BR', {
+      timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+    }).replace(',', '');
+    const rows = [];
+    if (ref) {
+      rows.push(`<div>Satélite de referência${ref.satelite ? ` (${esc(ref.satelite)})` : ''}: ` +
+        `<b>${fmtN(ref.d30)}</b> em 30 dias · <b>${fmtN(ref.d7)}</b> em 7 dias</div>`);
+    }
+    if (todos) {
+      rows.push(`<div class="fx-dim">Todos os satélites: ${fmtN(todos.h48)} em 48 h · ${fmtN(todos.d7)} em 7 dias · ${fmtN(todos.d30)} em 30 dias</div>`);
+      if (todos.ultimo) {
+        rows.push(`<div>Último foco: <b>${esc(quando(todos.ultimo.ms))}</b>` +
+          `${regional ? ` em ${esc(todos.ultimo.municipio)}` : ''} <span class="fx-dim">(${esc(todos.ultimo.satelite)})</span></div>`);
+      }
+      const maximos = [];
+      if (todos.frpMax !== null) maximos.push(`FRP máx. <b>${fmtN(todos.frpMax, 1)} MW</b>`);
+      if (todos.riscoMax !== null) maximos.push(`risco de fogo máx. <b>${fmtN(todos.riscoMax, 2)}</b>`);
+      if (todos.diasSemChuvaMax > 0) maximos.push(`até <b>${fmtN(todos.diasSemChuvaMax)}</b> dias sem chuva`);
+      if (maximos.length) rows.push(`<div>${maximos.join(' · ')}</div>`);
+    } else {
+      rows.push('<div class="fx-dim">Todos os satélites: o INPE não respondeu a tempo</div>');
+    }
+    if (ref?.incompleto || todos?.incompleto) {
+      rows.push('<div class="fx-warn">Consulta ao INPE incompleta (resposta cortada ou ano anterior indisponível): as contagens podem estar abaixo do real</div>');
+    }
+    if (municipios.length) {
+      rows.push(`<div>Mais focos: ${municipios.map((m) => `${esc(m.nome)} <b>${fmtN(m.n)}</b>`).join(' · ')}</div>`);
+    }
+    rows.push('<div class="fx-dim">INPE · Programa Queimadas · ao vivo · um fogo pode gerar vários focos; a série comparável é a do satélite de referência · pontos na camada Focos de calor INPE</div>');
+    return section('Focos de calor · INPE', rows.join(''));
   },
 
   function clima({ ficha }) {
@@ -925,7 +966,7 @@ function ensurePanel() {
     <button class="fx-watch" type="button" aria-pressed="false" hidden>VIGIAR</button>
     <div class="fx-header"><div class="fx-nome"></div><div class="fx-meta"></div></div>
     <div class="fx-body"></div>
-    <div class="fx-fontes">SEAB/DERAL · IBGE · SINESP · TSE 2024 · InfoDengue · FIRMS · INMET · BR-DWGD · ANA · CEMADEN · AQICN · INCRA · SICAR/SFB · MDA · MDS · IAT · IDR · SISAGUA · DataGeo PR</div>
+    <div class="fx-fontes">SEAB/DERAL · IBGE · SINESP · TSE 2024 · InfoDengue · FIRMS · INMET · BR-DWGD · ANA · CEMADEN · AQICN · INCRA · SICAR/SFB · MDA · MDS · IAT · IDR · SISAGUA · INPE · DataGeo PR</div>
   `;
   document.body.appendChild(_panel);
   _panel.querySelector('.fx-close').addEventListener('click', closeFicha);
@@ -1051,7 +1092,7 @@ export async function openFicha({ ibge, nome, info }) {
   // arquivos estaticos: em paralelo com o Supabase, e sem poder derrubar a
   // ficha (nenhum deles lanca).
   await renderSecoes(panel, seq, async () => {
-    const [ficha, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig] = await Promise.all([
+    const [ficha, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe] = await Promise.all([
       fetchMunicipioFicha(ibge, nome),
       getClimaMunicipio(ibge),
       getCarMunicipio(ibge),
@@ -1072,8 +1113,9 @@ export async function openFicha({ ibge, nome, info }) {
       getUrsGetec([ibge]),
       getColetores([ibge]),
       getVigiagua([ibge]),
+      getQueimadasInpe([ibge]),
     ]);
-    return { ficha, info, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig };
+    return { ficha, info, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
   });
 }
 
@@ -1125,7 +1167,7 @@ export async function openFichaRegiao({ nome, meta, ibges }) {
   panel.querySelector('.fx-nome').textContent = nome;
   panel.querySelector('.fx-meta').textContent = meta;
   await renderSecoes(panel, seq, async () => {
-    const [ind, car, info, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig] = await Promise.all([
+    const [ind, car, info, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe] = await Promise.all([
       getIndicadores(ibges),
       getCarAgregado(ibges),
       infoAgregada(ibges),
@@ -1144,8 +1186,9 @@ export async function openFichaRegiao({ nome, meta, ibges }) {
       getUrsGetec(ibges),
       getColetores(ibges),
       getVigiagua(ibges),
+      getQueimadasInpe(ibges),
     ]);
-    return { ficha: {}, info, car, ind, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig };
+    return { ficha: {}, info, car, ind, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
   });
 }
 

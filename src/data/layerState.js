@@ -399,6 +399,8 @@ export const LAYER_STATE_REGISTRY = Object.freeze([
   Object.freeze({ id: 'datageo-manejo-limites', token: 'Mf', disposition: 'enabled-only' }),
   // 'Uc' = captação para consumo humano (VIGIAGUA/SISAGUA).
   Object.freeze({ id: 'datageo-vigiagua', token: 'Uc', disposition: 'enabled-only' }),
+  // 'Qi' = focos de calor do INPE (Programa Queimadas).
+  Object.freeze({ id: 'datageo-queimadas-inpe', token: 'Qi', disposition: 'enabled-only' }),
 ]);
 
 export const REGISTERED_LAYER_IDS = Object.freeze(LAYER_STATE_REGISTRY.map((entry) => entry.id));
