@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { GRUPOS, agruparSecoes } from './fichaGrupos.js';
+
+/** Chaves de SECTIONS lidas do fonte, sem importar a ficha (que puxa os módulos de camada e do navegador). */
+function buildersDaFicha() {
+  const fonte = readFileSync(new URL('./datageoFicha.js', import.meta.url), 'utf8');
+  const ini = fonte.indexOf('const SECTIONS = {');
+  const bloco = fonte.slice(ini, fonte.indexOf('\n};', ini));
+  return [...bloco.matchAll(/^ {2}(?:async )?(\w+)\s*(?:\(|:)/gm)].map((m) => m[1]);
+}
+
+test('todo builder da ficha está em exatamente um grupo', () => {
+  const builders = buildersDaFicha();
+  assert.ok(builders.length > 30, `poucos builders lidos: ${builders.length}`);
+  const nosGrupos = GRUPOS.flatMap((g) => g.secoes);
+  assert.deepEqual([...nosGrupos].sort(), [...new Set(nosGrupos)].sort(), 'seção repetida em dois grupos');
+  assert.deepEqual(builders.filter((b) => !nosGrupos.includes(b)), [], 'builder sem grupo');
+  assert.deepEqual(nosGrupos.filter((n) => !builders.includes(n)), [], 'grupo cita builder inexistente');
+});
+
+test('ordem dos grupos e das seções; grupos vazios saem; padrão de abertura', () => {
+  const g = agruparSecoes([
+    { nome: 'noticias', html: 'N' }, { nome: 'fundiaria', html: 'F' }, { nome: 'economia', html: 'E' }, { nome: 'clima', html: 'C' },
+  ]);
+  assert.deepEqual(g.map((x) => [x.id, x.aberto, x.secoes.join('')]), [
+    ['producao', true, 'EF'], ['clima', false, 'C'], ['noticias', false, 'N'],
+  ]);
+});
+
+test('escolha do usuário vence o padrão só no grupo escolhido; seção desconhecida vai para Outras informações', () => {
+  const g = agruparSecoes(
+    [{ nome: 'economia', html: 'E' }, { nome: 'outorgas', html: 'O' }, { nome: 'novidade', html: 'X' }],
+    { producao: false, outros: true, lixo: 'x' },
+  );
+  assert.deepEqual(g.map((x) => [x.id, x.aberto]), [['producao', false], ['agua', true], ['outros', true]]);
+});

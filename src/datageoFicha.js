@@ -6,6 +6,9 @@
 // dengue (serie + projecao do etl-dengue), focos, clima local, hidro,
 // CEMADEN, qualidade do ar, anomalias, incidentes e mencoes no noticiario.
 //
+// Os builders se agrupam em blocos recolhiveis (fichaGrupos.js), na ordem de
+// leitura do secretario; builder novo = entrada aqui + nome num grupo de la.
+//
 // EXTENSIVEL POR DESENHO: cada bloco e um builder em SECTIONS que recebe
 // {ficha, info, climaHist} e devolve HTML (ou null para omitir a secao).
 // Integrar uma base nova = uma chave nova em fetchMunicipioFicha (datageoClient)
@@ -38,6 +41,7 @@ import { getAspectosFisicos } from './data/aspectosFisicos.js';
 import { getOttobacias } from './data/ottobacias.js';
 import { FORMAS, getVigiagua } from './data/vigiagua.js';
 import { getQueimadasInpe } from './data/queimadasInpe.js';
+import { agruparSecoes } from './fichaGrupos.js';
 import { registrar } from './data/acessoLog.js';
 
 const esc = (t) =>
@@ -90,12 +94,14 @@ function barrasClasse(linhas) {
   )).join('');
 }
 
-const SECTIONS = [
+// Objeto (não array): as chaves nomeiam as seções para os grupos de
+// fichaGrupos.js e, ao contrário do nome de função, sobrevivem à minificação.
+const SECTIONS = {
   /**
    * Agroindústrias, malha viária e vínculos regionais. Serve a ficha
    * municipal e a regional (ind já vem somado por getIndicadores).
    */
-  function territorio({ ind, gerentes }) {
+  territorio({ ind, gerentes }) {
     if (!ind) return null;
     const rows = [
       `<div>Agroindústrias: <b>${fmtN(ind.agro_total)}</b> · IDR <b>${fmtN(ind.agro_idr)}</b> ` +
@@ -124,7 +130,7 @@ const SECTIONS = [
    * Extensionistas do IDR no município: só a contagem por formação. Os nomes
    * ficam no tooltip do escritório (camada Unidades do IDR).
    */
-  function extensionistas({ ext }) {
+  extensionistas({ ext }) {
     if (!ext) return null;
     const porFormacao = ext.grupos
       .map(({ formacao, servidores }) => `${esc(formacao || 'Formação não informada')} <b>${fmtN(servidores.length)}</b>`)
@@ -142,7 +148,7 @@ const SECTIONS = [
    * equivalente de tempo integral e a razão público/equivalente, que é o que
    * permite comparar municípios e regionais. Organizações por tipo.
    */
-  function getec({ getec }) {
+  getec({ getec }) {
     if (!getec) return null;
     const rows = [];
     rows.push(`<div>Público cadastrado: <b>${fmtN(getec.existente)}</b>` +
@@ -167,7 +173,7 @@ const SECTIONS = [
   },
 
   /** Adesão ao SUSAF-PR (mapa ADAPAR + lista de SIMs da SEAB). */
-  function susaf({ sus }) {
+  susaf({ sus }) {
     if (!sus) return null;
     const data = sus.dataMapa ? sus.dataMapa.split('-').reverse().join('/') : '';
     const rodape = `<div class="fx-dim">${esc(sus.fonte)}${data ? ` · mapa de ${esc(data)}` : ''}</div>`;
@@ -189,7 +195,7 @@ const SECTIONS = [
     return section('SUSAF-PR', rows.join('') + rodape);
   },
 
-  function economia({ info }) {
+  economia({ info }) {
     if (!info) return null;
     const rows = [];
     if (info.vbp) {
@@ -240,7 +246,7 @@ const SECTIONS = [
    * classes "0-4 MF", "4-10 MF"... Sem ele o operador nao sabe quantos
    * hectares cada classe significa ali. Na ficha regional, a faixa.
    */
-  function moduloFiscal({ mod }) {
+  moduloFiscal({ mod }) {
     if (!mod) return null;
     const ha = (v) => `${fmtN(v, Number.isInteger(v) ? 0 : 1)} ha`;
     if (mod.n > 1) {
@@ -265,7 +271,7 @@ const SECTIONS = [
    * coisa. "Metade dos imoveis em 8% da area" e um retrato de estrutura
    * fundiaria; so a contagem, ou so a area, nao e.
    */
-  function fundiaria({ car }) {
+  fundiaria({ car }) {
     if (!car) return null;
     const nf = (v, casas = 0) => Number(v).toLocaleString('pt-BR', {
       minimumFractionDigits: casas, maximumFractionDigits: casas,
@@ -311,7 +317,7 @@ const SECTIONS = [
     );
   },
 
-  function demografia({ info }) {
+  demografia({ info }) {
     if (!info || (!info.pop && !info.nascidos && !info.obitos)) return null;
     const rows = [];
     if (info.pop) {
@@ -336,12 +342,12 @@ const SECTIONS = [
   },
 
   /** CAF do MDA (bucket privado): contagem, série, renda e perfil. Município e regional. */
-  function caf({ caf }) {
+  caf({ caf }) {
     return secaoCaf(caf);
   },
 
   /** Unidades de Referência cadastradas no GETEC (bucket privado), por projeto. Município e regional. */
-  function ursGetec({ urs }) {
+  ursGetec({ urs }) {
     if (!urs) return null;
     const titulo = 'Unidades de Referência · GETEC';
     if (!urs.total) return section(titulo, '<div>Nenhuma UR cadastrada no GETEC</div>');
@@ -354,7 +360,7 @@ const SECTIONS = [
   },
 
   /** Propriedades com exploração pecuária ativa (ADAPAR, bucket privado), por atividade e DAP/CAF. */
-  function exploracoesPecuarias({ adp }) {
+  exploracoesPecuarias({ adp }) {
     if (!adp) return null;
     const titulo = 'Exploração pecuária · ADAPAR';
     if (!adp.total) return section(titulo, '<div>Nenhuma propriedade com exploração pecuária ativa no cadastro</div>');
@@ -375,7 +381,7 @@ const SECTIONS = [
    * políticas do MDS voltadas ao agricultor (Fomento Rural e PAA). Cada
    * grupo tem o seu mês; o rodapé diz qual.
    */
-  function protecaoSocial({ ps }) {
+  protecaoSocial({ ps }) {
     if (!ps?.cad_familias && !ps?.rural) return null;
     const mes = mesAno;
     const rows = [];
@@ -438,7 +444,7 @@ const SECTIONS = [
     return section('Proteção social · MDS', rows.join(''));
   },
 
-  function seguranca({ info }) {
+  seguranca({ info }) {
     const s = info?.seguranca;
     if (!s) return null;
     const rows = [
@@ -457,7 +463,7 @@ const SECTIONS = [
     return section('Segurança pública · SINESP', rows.join(''));
   },
 
-  function risco({ ficha }) {
+  risco({ ficha }) {
     const r = Array.isArray(ficha.irtc) ? ficha.irtc[0] : null;
     if (!r) return null;
     const nivel = String(r.risk_level ?? 'baixo');
@@ -476,7 +482,7 @@ const SECTIONS = [
     );
   },
 
-  function saude({ ficha }) {
+  saude({ ficha }) {
     const serie = Array.isArray(ficha.dengueSerie) ? ficha.dengueSerie : [];
     if (!serie.length) return null;
     const ultima = serie[0];
@@ -506,7 +512,7 @@ const SECTIONS = [
     );
   },
 
-  function ambiente({ ficha }) {
+  ambiente({ ficha }) {
     const focos = ficha.focos && !ficha.focos.error ? ficha.focos : null;
     const anomalias = Array.isArray(ficha.anomalias) ? ficha.anomalias : [];
     if (!focos && !anomalias.length) return null;
@@ -530,7 +536,7 @@ const SECTIONS = [
    * satélite de referência (série comparável); todos os satélites, último foco
    * e máximos em seguida; na regional, os municípios com mais focos.
    */
-  function queimadasInpe({ inpe }) {
+  queimadasInpe({ inpe }) {
     if (!inpe) return null;
     const { ref, todos, municipios, regional } = inpe;
     const quando = (ms) => new Date(ms).toLocaleString('pt-BR', {
@@ -565,7 +571,7 @@ const SECTIONS = [
     return section('Focos de calor · INPE', rows.join(''));
   },
 
-  function clima({ ficha }) {
+  clima({ ficha }) {
     const c = Array.isArray(ficha.clima) ? ficha.clima[0] : null;
     if (!c) return null;
     const parts = [];
@@ -580,7 +586,7 @@ const SECTIONS = [
     );
   },
 
-  function climaHistorico({ climaHist }) {
+  climaHistorico({ climaHist }) {
     const c = climaHist?.resumo;
     if (!c) return null;
     const { normal: periodo = [1990, 2019] } = climaHist.meta || {};
@@ -644,7 +650,7 @@ const SECTIONS = [
   },
 
   /** Relevo: altitude do MDE do IDR e declividade da ZEE-PR, área por classe. */
-  function relevo({ fis }) {
+  relevo({ fis }) {
     if (!fis?.alt && !fis?.decl.length) return null;
     const ha = (l) => ({ ...l, n: Math.round(l.n) });
     const rows = [];
@@ -666,7 +672,7 @@ const SECTIONS = [
   },
 
   /** Drenagem (km e densidade) e nascentes (contagem e densidade). */
-  function hidrografia({ fis, otto }) {
+  hidrografia({ fis, otto }) {
     if (!fis) return null;
     const km2 = fis.areaHa / 100;
     const dens = (v, un) => (km2 > 0 ? ` <span class="fx-dim">(${fmtN(v / km2, 2)} ${un})</span>` : '');
@@ -686,7 +692,7 @@ const SECTIONS = [
   },
 
   /** Uso e cobertura da terra (IAT 2012-2016), área por classe. */
-  function usoSolo({ fis }) {
+  usoSolo({ fis }) {
     if (!fis?.uso.length) return null;
     const total = fis.uso.reduce((a, l) => a + l.n, 0);
     const linhas = fis.uso.map((l) => ({ ...l, n: Math.round(l.n), curto: `${l.curto} · ${fmtPct(l.n, total)}` }));
@@ -701,7 +707,7 @@ const SECTIONS = [
    * Outorgas de uso da água vigentes do IAT (SIGARH + CRH), por tipo e atividade, ao vivo
    * do GeoPR. Município e regional (a consulta soma a lista de IBGEs).
    */
-  function outorgas({ out }) {
+  outorgas({ out }) {
     if (!out) return null;
     if (!out.total) return section('Outorgas de água · IAT', '<div>Nenhuma outorga vigente no IAT</div>');
     return section('Outorgas de água · IAT',
@@ -712,7 +718,7 @@ const SECTIONS = [
   },
 
   /** Licenciamento ambiental do IAT com validade em dia, por modalidade e atividade. */
-  function licenciamento({ lic }) {
+  licenciamento({ lic }) {
     if (!lic) return null;
     if (!lic.total) return section('Licenciamento ambiental · IAT', '<div>Nenhuma licença com validade em dia no IAT</div>');
     return section('Licenciamento ambiental · IAT',
@@ -727,7 +733,7 @@ const SECTIONS = [
    * abastecimento e, nos últimos 12 meses, quanto das análises do setor saúde
    * ficou fora do padrão da Portaria GM/MS 888/2021. Município e regional.
    */
-  function vigiagua({ vig: va }) {
+  vigiagua({ vig: va }) {
     if (!va) return null;
     const NOME = { SAA: 'Rede (SAA)', SAC: 'Coletiva (SAC)', SAI: 'Individual (SAI)' };
     const formas = FORMAS.filter((f) => va.pop[f] || va.vig[f]);
@@ -761,7 +767,7 @@ const SECTIONS = [
   },
 
   /** Fontes protegidas pelo IDR (solo-cimento para captação), por tipo e ano. */
-  function fontesProtegidas({ fontes }) {
+  fontesProtegidas({ fontes }) {
     if (!fontes) return null;
     const fonteRef = 'IDR-Paraná · Proteção de Fontes, planilha de ' + fontes.referencia.split('-').reverse().join('/');
     if (!fontes.total) {
@@ -777,7 +783,7 @@ const SECTIONS = [
   },
 
   /** Coletores de esporos do Manejo.App: total e quantos já detectaram esporo. */
-  function coletoresEsporos({ coletores }) {
+  coletoresEsporos({ coletores }) {
     if (!coletores) return null;
     const corpo = coletores.total
       ? `<div>Coletores: <b>${fmtN(coletores.total)}</b> · com esporo: <b>${fmtN(coletores.comEsporo)}</b></div>`
@@ -786,7 +792,7 @@ const SECTIONS = [
       `${corpo}<div class="fx-dim">Manejo.App · IDR-Paraná · pontos na camada Manejo: coletores de esporos</div>`);
   },
 
-  function hidro({ ficha }) {
+  hidro({ ficha }) {
     const rios = Array.isArray(ficha.rios) ? ficha.rios : [];
     const cemaden = Array.isArray(ficha.cemaden) ? ficha.cemaden : [];
     if (!rios.length && !cemaden.length) return null;
@@ -807,7 +813,7 @@ const SECTIONS = [
     return section('Hidrologia · ANA + CEMADEN', rows.join(''));
   },
 
-  function ar({ ficha }) {
+  ar({ ficha }) {
     const a = Array.isArray(ficha.ar) ? ficha.ar[0] : null;
     if (!a) return null;
     const aqi = Math.trunc(Number(a.aqi ?? 0));
@@ -819,7 +825,7 @@ const SECTIONS = [
     );
   },
 
-  function incidentes({ ficha }) {
+  incidentes({ ficha }) {
     const list = Array.isArray(ficha.incidentes) ? ficha.incidentes : [];
     if (!list.length) return null;
     return section(
@@ -833,7 +839,7 @@ const SECTIONS = [
     );
   },
 
-  function noticias({ ficha }) {
+  noticias({ ficha }) {
     const list = Array.isArray(ficha.noticias) ? ficha.noticias : [];
     if (!list.length) return null;
     return section(
@@ -846,7 +852,7 @@ const SECTIONS = [
         .join(''),
     );
   },
-];
+};
 
 // --- painel ---------------------------------------------------------------
 
@@ -897,6 +903,32 @@ function injectStyles() {
     #datageo-ficha .fx-watch[hidden] { display: none; }
     #datageo-ficha .fx-body { flex: 1; overflow-y: auto; padding: 4px 14px 12px; font-size: 11px; line-height: 1.55; }
     #datageo-ficha .fx-section { margin-top: 12px; }
+    /* Grupos recolhiveis: mesmo desenho dos headers do painel de camadas. */
+    #datageo-ficha .fx-grupo-header {
+      display: flex; align-items: center; gap: 6px; width: 100%;
+      margin: 14px 0 0; padding: 6px 8px;
+      font-family: inherit; font-size: 10px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase;
+      text-align: left; color: #67e8f9; background: rgba(103, 232, 249, 0.04);
+      border: 0; border-bottom: 1px solid rgba(103, 232, 249, 0.3); border-radius: 6px 6px 0 0; cursor: pointer;
+    }
+    #datageo-ficha .fx-grupo-header:first-child { margin-top: 8px; }
+    #datageo-ficha .fx-grupo-header:hover { background: rgba(103, 232, 249, 0.1); }
+    #datageo-ficha .fx-grupo-header:focus-visible { outline: 1px solid #67e8f9; outline-offset: 1px; }
+    #datageo-ficha .fx-grupo-header::before {
+      content: ''; width: 0; height: 0; flex: none; margin-right: 2px;
+      border: 4px solid transparent; border-left: 5px solid currentColor; border-right: 0;
+      transition: transform 0.15s;
+    }
+    #datageo-ficha .fx-grupo-header.is-open::before { transform: rotate(90deg); }
+    #datageo-ficha .fx-grupo-header:not(.is-open) { color: rgba(103, 232, 249, 0.6); }
+    #datageo-ficha .fx-grupo-label { flex: 1 1 auto; min-width: 0; }
+    #datageo-ficha .fx-grupo-count {
+      font-size: 9px; letter-spacing: 0.08em; color: #94a3b8;
+      padding: 1px 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.06);
+    }
+    #datageo-ficha .fx-grupo[hidden] { display: none; }
+    #datageo-ficha .fx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    #datageo-ficha .fx-grupo > .fx-section:first-child { margin-top: 8px; }
     #datageo-ficha .fx-section h3 {
       color: #7dd3fc; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
       border-bottom: 1px dashed rgba(125, 211, 252, 0.25); padding-bottom: 3px; margin-bottom: 6px;
@@ -946,6 +978,7 @@ function injectStyles() {
         font-size: 13px;
       }
       #datageo-ficha .fx-body { font-size: 12px; }
+      #datageo-ficha .fx-grupo-header { min-height: 36px; font-size: 11px; }
       #datageo-ficha .fx-close { font-size: 20px; padding: 6px; }
       #datageo-ficha .fx-watch { right: 50px; top: 12px; }
     }
@@ -955,6 +988,43 @@ function injectStyles() {
 
 let _panel = null;
 let _requestSeq = 0;
+
+// --- grupos recolhiveis (mesmo gesto do painel de camadas) -----------------
+
+const GRUPOS_KEY = 'dgp:ficha-grupos-abertos';
+
+/** Escolhas do usuario ({id: aberto}); grupo sem escolha segue o padrao de fichaGrupos.js. */
+function lerEscolhasGrupos() {
+  try {
+    const salvo = JSON.parse(localStorage.getItem(GRUPOS_KEY) ?? 'null');
+    return salvo && typeof salvo === 'object' && !Array.isArray(salvo) ? salvo : {};
+  } catch {
+    return {};
+  }
+}
+
+function grupoHtml(g) {
+  const n = g.secoes.length;
+  return `<button type="button" class="fx-grupo-header${g.aberto ? ' is-open' : ''}" data-grupo="${esc(g.id)}" ` +
+    `aria-expanded="${g.aberto}" aria-controls="fx-grupo-${esc(g.id)}">` +
+    `<span class="fx-grupo-label">${esc(g.titulo)}</span>` +
+    `<span class="fx-grupo-count" aria-hidden="true">${n}</span>` +
+    `<span class="fx-sr">, ${n} ${n === 1 ? 'seção' : 'seções'}</span></button>` +
+    `<div class="fx-grupo" id="fx-grupo-${esc(g.id)}" data-grupo="${esc(g.id)}"${g.aberto ? '' : ' hidden'}>${g.secoes.join('')}</div>`;
+}
+
+function alternarGrupo(header) {
+  const id = header.dataset.grupo;
+  const corpo = [...header.parentElement.querySelectorAll('.fx-grupo')].find((d) => d.dataset.grupo === id);
+  const abrir = header.getAttribute('aria-expanded') !== 'true';
+  header.setAttribute('aria-expanded', String(abrir));
+  header.classList.toggle('is-open', abrir);
+  if (corpo) corpo.hidden = !abrir;
+  const escolhas = { ...lerEscolhasGrupos(), [id]: abrir };
+  try {
+    localStorage.setItem(GRUPOS_KEY, JSON.stringify(escolhas));
+  } catch { /* sem storage (modo privado): vale so nesta ficha */ }
+}
 
 function ensurePanel() {
   injectStyles();
@@ -970,6 +1040,10 @@ function ensurePanel() {
   `;
   document.body.appendChild(_panel);
   _panel.querySelector('.fx-close').addEventListener('click', closeFicha);
+  _panel.querySelector('.fx-body').addEventListener('click', (e) => {
+    const header = e.target.closest?.('.fx-grupo-header');
+    if (header) alternarGrupo(header);
+  });
   _panel.querySelector('.fx-watch').addEventListener('click', toggleWatch);
   // A lista de vigiados pode mudar pelo painel VIGILÂNCIA (botão ✕).
   window.addEventListener('dgp:area-watch-changed', syncWatchButton);
@@ -1057,16 +1131,15 @@ async function renderSecoes(panel, seq, carregar) {
   try {
     const dados = await carregar();
     if (seq !== _requestSeq) return; // outro municipio/regiao foi clicado no meio
-    const html = SECTIONS.map((build) => {
+    const secoes = Object.entries(SECTIONS).map(([nome, build]) => {
       try {
-        return build(dados);
+        return { nome, html: build(dados) };
       } catch (err) {
         console.warn('[DataGeo:ficha] secao falhou:', err);
-        return null;
+        return { nome, html: null };
       }
-    })
-      .filter(Boolean)
-      .join('');
+    }).filter((s) => s.html);
+    const html = agruparSecoes(secoes, lerEscolhasGrupos()).map(grupoHtml).join('');
     panel.querySelector('.fx-body').innerHTML =
       html || '<div class="fx-loading">Sem dados quantificáveis para este recorte.</div>';
   } catch (err) {
