@@ -20,7 +20,8 @@
 import { fetchMunicipioFicha } from './data/datageoClient.js';
 import { getClimaMunicipio } from './data/climaHistorico.js';
 import { getCarAgregado, getCarMunicipio } from './data/carMunicipios.js';
-import { getIndicadores } from './data/indicadoresMunicipais.js';
+import { getIndicadores, loadIndicadores } from './data/indicadoresMunicipais.js';
+import { posicaoVbp } from './data/vbpPosicao.js';
 import { getModulosFiscais } from './data/modulosFiscais.js';
 import { getProtecaoSocial } from './data/protecaoSocial.js';
 import { getGetec } from './data/getecAcomp.js';
@@ -93,6 +94,34 @@ function barrasClasse(linhas) {
       `<span class="fx-bar-track"><span class="fx-bar-fill" style="width:${Math.round((l.n / maior) * 100)}%;background:${l.color}"></span></span>` +
       `<span class="fx-bar-val fx-bar-val-wide">${fmtN(l.n)}</span></div>`
   )).join('');
+}
+
+/** "3º de 25 na regional Cascavel · 45º de 399 no PR" (chave 'vbp' ou 'ha'). */
+function linhaPosicao(pos, chave) {
+  if (!pos) return null;
+  const partes = [];
+  const reg = pos.regiao?.[chave];
+  if (reg) partes.push(`<b>${reg.pos}º</b> de ${reg.n} na regional ${esc(pos.regiao.nome)}`);
+  const est = pos.estado?.[chave];
+  if (est) partes.push(`<b>${est.pos}º</b> de ${est.n} no PR`);
+  return partes.length ? `<div class="fx-dim">Posição: ${partes.join(' · ')}</div>` : null;
+}
+
+/** VBP/ha do município contra a média (soma VBP / soma área) da regional e do PR. */
+function linhaMediasHa(pos, valHa) {
+  if (!pos) return null;
+  const comparar = (rotulo, media) => {
+    if (!(media > 0)) return null;
+    const dif = Math.round(((valHa - media) / media) * 1000) / 10;
+    const up = dif >= 0;
+    return `${rotulo} ${fmtBRL(media)}/ha <b class="${up ? 'fx-up' : 'fx-down'}">` +
+      `(${up ? '+' : ''}${String(dif).replace('.', ',')}%)</b>`;
+  };
+  const partes = [
+    pos.regiao ? comparar('média da regional', pos.regiao.mediaHa) : null,
+    comparar('média do PR', pos.estado?.mediaHa),
+  ].filter(Boolean);
+  return partes.length ? `<div class="fx-dim">vs ${partes.join(' · ')}</div>` : null;
 }
 
 // Objeto (não array): as chaves nomeiam as seções para os grupos de
@@ -196,7 +225,7 @@ const SECTIONS = {
     return section('SUSAF-PR', rows.join('') + rodape);
   },
 
-  economia({ info }) {
+  economia({ info, posVbp }) {
     if (!info) return null;
     const rows = [];
     if (info.vbp) {
@@ -207,6 +236,8 @@ const SECTIONS = {
           `${up ? '▲ +' : '▼ '}${String(deltaPct).replace('.', ',')}%</b> ` +
           `<span class="fx-dim">(${fmtBRL(valB)})</span></div>`,
       );
+      const linha = linhaPosicao(posVbp, 'vbp');
+      if (linha) rows.push(linha);
     }
     // Intensidade sobre o TERRITORIO. O denominador e a area total do
     // municipio (IBGE), nao a area plantada, porque metade do VBP vem de
@@ -225,6 +256,10 @@ const SECTIONS = {
           `<b class="${up ? 'fx-up' : 'fx-down'}">${up ? '▲ +' : '▼ '}${String(deltaPct).replace('.', ',')}%</b> ` +
           `<span class="fx-dim">${esc(anoA)}→${esc(anoB)}</span>${area}</div>`,
       );
+      const linha = linhaPosicao(posVbp, 'ha');
+      if (linha) rows.push(linha);
+      const medias = linhaMediasHa(posVbp, valB);
+      if (medias) rows.push(medias);
     }
     if (Array.isArray(info.produtos) && info.produtos.length) {
       const maior = info.produtos[0].valor || 1;
@@ -1208,7 +1243,7 @@ export async function openFicha({ ibge, nome, info }) {
   // arquivos estaticos: em paralelo com o Supabase, e sem poder derrubar a
   // ficha (nenhum deles lanca).
   await renderSecoes(panel, seq, async () => {
-    const [ficha, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe] = await Promise.all([
+    const [ficha, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe, posVbp] = await Promise.all([
       fetchMunicipioFicha(ibge, nome),
       getClimaMunicipio(ibge),
       getCarMunicipio(ibge),
@@ -1230,8 +1265,9 @@ export async function openFicha({ ibge, nome, info }) {
       getColetores([ibge]),
       getVigiagua([ibge]),
       getQueimadasInpe([ibge]),
+      getPosicaoVbp(ibge),
     ]);
-    return { ficha, info, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
+    return { posVbp, ficha, info, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
   });
 }
 
@@ -1247,6 +1283,26 @@ function loadMunicipiosInfo() {
       return null;
     });
   return _infoPromessa;
+}
+
+/**
+ * Posição do município no VBP e no VBP/ha (regional e estado). A regional vem
+ * do bucket privado: sem ele, só o estado. Nunca lança.
+ */
+async function getPosicaoVbp(ibge) {
+  try {
+    const [info, ind] = await Promise.all([
+      loadMunicipiosInfo(),
+      loadIndicadores().catch(() => null),
+    ]);
+    const regionais = Object.fromEntries(Object.entries(ind?.municipios ?? {})
+      .map(([c, it]) => [c, Array.isArray(it?.regional) ? it.regional[0] : it?.regional])
+      .filter(([, r]) => r));
+    return posicaoVbp(info?.municipios, regionais, ibge);
+  } catch (err) {
+    console.warn('[DataGeo:ficha] posição do VBP indisponível:', err?.message);
+    return null;
+  }
 }
 
 /** VBP e area somados; produtos/prefeito nao somam e ficam de fora. */
