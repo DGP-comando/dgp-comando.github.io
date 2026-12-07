@@ -163,7 +163,7 @@ export const IPARDES_SECTIONS = {
     const ideb = [['Anos iniciais', x.idebAI], ['Anos finais', x.idebAF], ['Ensino médio', x.idebEM]].filter(([, p]) => p);
     if (ideb.length) {
       rows.push(`<div class="fx-sub">IDEB da rede pública${posicao(ipd, 'idebAI')}</div>`);
-      rows.push(barras(ideb.map(([r, [ano, v]]) => [`${r} (${ano})`, v, fmtN(v, 1)]), { teto: 10 }));
+      rows.push(barras(ideb.map(([r, [ano, v]]) => [r, v, `${fmtN(v, 1)} (${ano})`]), { teto: 10 }));
     }
     if (x.alfab) rows.push(`<div>Alfabetização (15 anos ou mais, ${esc(x.alfab[0])}): <b>${fmtN(x.alfab[1], 1)}%</b></div>`);
     const aband = [x.abandEF ? `fundamental ${fmtN(x.abandEF[1], 1)}%` : '', x.abandEM ? `médio ${fmtN(x.abandEM[1], 1)}%` : ''].filter(Boolean);
