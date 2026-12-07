@@ -20,29 +20,29 @@ test('todo builder da ficha está em exatamente um grupo', () => {
   assert.deepEqual(nosGrupos.filter((n) => !builders.includes(n)), [], 'grupo cita builder inexistente');
 });
 
-test('ordem dos grupos e das seções; grupos vazios saem; padrão de abertura', () => {
+test('ordem dos grupos e das seções; grupos vazios saem; tudo fechado por padrão', () => {
   const g = agruparSecoes([
     { nome: 'noticias', html: 'N' }, { nome: 'fundiaria', html: 'F' }, { nome: 'economia', html: 'E' }, { nome: 'clima', html: 'C' },
   ]);
   assert.deepEqual(g.map((x) => [x.id, x.aberto, x.secoes.join('')]), [
-    ['producao', true, 'EF'], ['clima', false, 'C'], ['noticias', false, 'N'],
+    ['producao', false, 'EF'], ['clima', false, 'C'], ['noticias', false, 'N'],
   ]);
 });
 
 test('escolha do usuário vence o padrão só no grupo escolhido; seção desconhecida vai para Outras informações', () => {
   const g = agruparSecoes(
     [{ nome: 'economia', html: 'E' }, { nome: 'outorgas', html: 'O' }, { nome: 'novidade', html: 'X' }],
-    { producao: false, outros: true, lixo: 'x' },
+    { producao: true, agua: false, outros: 'sim' },
   );
-  assert.deepEqual(g.map((x) => [x.id, x.aberto]), [['producao', false], ['agua', true], ['outros', true]]);
+  assert.deepEqual(g.map((x) => [x.id, x.aberto]), [['producao', true], ['agua', false], ['outros', false]]);
 });
 
 test('título da seção recolhe o conteúdo; html fora do formato passa intacto', () => {
   const html = '<section class="fx-section"><h3>Focos de calor · INPE</h3><div>12 focos</div></section>';
-  const aberta = secaoRecolhivel('queimadasInpe', html);
+  const aberta = secaoRecolhivel('queimadasInpe', html, true);
   assert.match(aberta, /<h3><button type="button" class="fx-secao-header" aria-expanded="true" aria-controls="fx-secao-queimadasInpe">Focos de calor · INPE<\/button><\/h3>/);
   assert.match(aberta, /<div class="fx-secao-corpo" id="fx-secao-queimadasInpe"><div>12 focos<\/div><\/div><\/section>$/);
-  const fechada = secaoRecolhivel('queimadasInpe', html, false);
+  const fechada = secaoRecolhivel('queimadasInpe', html);
   assert.match(fechada, /class="fx-section is-collapsed"/);
   assert.match(fechada, /aria-expanded="false"/);
   assert.match(fechada, /id="fx-secao-queimadasInpe" hidden>/);

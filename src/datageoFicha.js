@@ -42,7 +42,7 @@ import { getAspectosFisicos } from './data/aspectosFisicos.js';
 import { getOttobacias } from './data/ottobacias.js';
 import { FORMAS, getVigiagua } from './data/vigiagua.js';
 import { getQueimadasInpe } from './data/queimadasInpe.js';
-import { agruparSecoes, secaoRecolhivel } from './fichaGrupos.js';
+import { aberto, agruparSecoes, secaoRecolhivel } from './fichaGrupos.js';
 import { registrar } from './data/acessoLog.js';
 
 const esc = (t) =>
@@ -1009,9 +1009,15 @@ let _requestSeq = 0;
 
 // --- grupos recolhiveis (mesmo gesto do painel de camadas) -----------------
 
-const GRUPOS_KEY = 'dgp:ficha-grupos-abertos';
-// Seções dentro do grupo, pela chave do builder; sem escolha = aberta.
-const SECOES_KEY = 'dgp:ficha-secoes-abertas';
+// Tudo começa fechado; vale a última escolha. Chaves v2: as escolhas salvas
+// quando o padrão era aberto foram descartadas (todos reabrem fechados).
+const GRUPOS_KEY = 'dgp:ficha-grupos-abertos:v2';
+// Seções dentro do grupo, pela chave do builder.
+const SECOES_KEY = 'dgp:ficha-secoes-abertas:v2';
+try {
+  localStorage.removeItem('dgp:ficha-grupos-abertos');
+  localStorage.removeItem('dgp:ficha-secoes-abertas');
+} catch { /* sem storage */ }
 
 /** Escolhas do usuario ({id: aberto}); grupo/seção sem escolha segue o padrao. */
 function lerEscolhas(chave) {
@@ -1175,7 +1181,7 @@ async function renderSecoes(panel, seq, carregar) {
       }
     }).filter((s) => s.html);
     const abertas = lerEscolhas(SECOES_KEY);
-    const recolhiveis = secoes.map((s) => ({ ...s, html: secaoRecolhivel(s.nome, s.html, abertas[s.nome] !== false) }));
+    const recolhiveis = secoes.map((s) => ({ ...s, html: secaoRecolhivel(s.nome, s.html, aberto(abertas, s.nome)) }));
     const html = agruparSecoes(recolhiveis, lerEscolhas(GRUPOS_KEY)).map(grupoHtml).join('');
     panel.querySelector('.fx-body').innerHTML =
       html || '<div class="fx-loading">Sem dados quantificáveis para este recorte.</div>';
