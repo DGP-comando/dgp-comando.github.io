@@ -32,6 +32,8 @@ export const EVENTOS = Object.freeze({
   usuario_criar: 'Admin: cadastrou usuário',
   usuario_resetar: 'Admin: resetou senha',
   usuario_revogar: 'Admin: revogou acesso',
+  usuario_bloquear: 'Admin: bloqueou temporariamente',
+  usuario_desbloquear: 'Admin: desbloqueou',
   usuario_reativar: 'Admin: reativou acesso',
   usuario_externo: 'Admin: mudou perfil externo',
   solicitacao_aprovar: 'Admin: aprovou solicitação',
@@ -90,6 +92,9 @@ export function agregaLotacao(usuarios) {
 
 /** Liberado agora? (resumo antigo, sem o campo, só trazia liberados) */
 export const ativo = (u) => u.ativo !== false;
+
+/** Bloqueio temporário vigente? (bloqueado_ate no futuro; resumo antigo não traz o campo) */
+export const bloqueado = (u, agora = Date.now()) => (Date.parse(u.bloqueado_ate ?? '') || 0) > agora;
 
 /** Filtro da aba Usuários: texto (nome/matrícula/lotação) + situação; revogados só em 'revogados'. */
 export function filtraUsuarios(usuarios, { busca = '', situacao = 'todos', agora = Date.now() } = {}) {
@@ -372,6 +377,8 @@ function criarPainel(nomeCamada, euId) {
     if (e.target.closest('[data-externo]')) return; // checkbox: tratado no change
     const btn = e.target.closest('[data-acesso]');
     if (btn) return void alterarAcesso(btn);
+    const bloq = e.target.closest('[data-bloqueio]');
+    if (bloq) return void alterarBloqueio(bloq);
     const tr = e.target.closest('tr[data-id]');
     if (!tr) return;
     Object.assign(filtroLog, { usuario: { id: tr.dataset.id, nome: tr.dataset.nome }, pagina: 0, corte: Date.now() + 1000 });
@@ -391,7 +398,10 @@ function criarPainel(nomeCamada, euId) {
           ${u.externo ? 'checked' : ''} ${u.id === euId || !ativo(u) ? 'disabled' : ''}></td>
         <td>${u.id === euId ? '' : ativo(u)
           ? `<button class="an-acesso an-revogar" data-acesso="${esc(u.id)}" title="Revogar o acesso ao DataGeo">Revogar</button>`
-          : `<button class="an-acesso an-reativar" data-acesso="${esc(u.id)}" title="Revogado em ${fmtDataHora(u.revogado_em)}">Reativar</button>`}</td>
+          : `<button class="an-acesso an-reativar" data-acesso="${esc(u.id)}" title="Revogado em ${fmtDataHora(u.revogado_em)}">Reativar</button>`}
+          ${u.id === euId || !ativo(u) ? '' : bloqueado(u)
+          ? `<button class="an-acesso an-reativar" data-bloqueio="${esc(u.id)}" title="Bloqueado até ${fmtDataHora(u.bloqueado_ate)}">Desbloquear</button>`
+          : `<button class="an-acesso an-bloquear" data-bloqueio="${esc(u.id)}" title="Bloquear o login por algumas horas (a pessoa vê &quot;Senha inválida&quot;)">Bloquear</button>`}</td>
       </tr>`).join('');
   }
 
@@ -455,6 +465,48 @@ function criarPainel(nomeCamada, euId) {
         : `Acesso de ${u.nome} reativado. Vale no próximo login (ou em até 1 hora).`;
     } catch (err) {
       console.error('[analytics] revogar', err);
+      status.textContent = 'Falha de conexão. Tente de novo.';
+      btn.disabled = false;
+    }
+  }
+
+  // Bloqueio temporário: ban do Auth (migration 059). O login recusa com "Senha inválida.".
+  async function alterarBloqueio(btn) {
+    const u = usuarios.find((x) => x.id === btn.dataset.bloqueio);
+    if (!u) return;
+    const status = secao('usuarios').querySelector('.an-status');
+    const desbloquear = bloqueado(u);
+    let horas;
+    if (desbloquear) {
+      if (!confirm(`Desbloquear ${u.nome} (${u.matricula || u.email})? Bloqueado até ${fmtDataHora(u.bloqueado_ate)}.`)) return;
+    } else {
+      const txt = prompt(`Bloquear ${u.nome} (${u.matricula || u.email}) por quantas horas? (1 a 720)\nNo login a pessoa verá "Senha inválida".`, '24');
+      if (txt === null) return;
+      horas = Number(String(txt).trim());
+      if (!Number.isInteger(horas) || horas < 1 || horas > 720) {
+        status.textContent = 'Informe um número inteiro de horas, de 1 a 720.';
+        return;
+      }
+    }
+    btn.disabled = true;
+    status.textContent = desbloquear ? 'Desbloqueando…' : 'Bloqueando…';
+    try {
+      const acao = desbloquear ? 'desbloquear' : 'bloquear';
+      const { ok, status: http, body } = await adminUsuarios({ acao, matricula: u.email, ...(horas ? { horas } : {}) });
+      if (!ok) {
+        status.textContent = body.error || `Erro ${http}`;
+        btn.disabled = false;
+        return;
+      }
+      registrar(`usuario_${acao}`, u.email, { nome: u.nome, ...(horas ? { horas } : {}) });
+      const ate = desbloquear ? null : body.bloqueado_ate ?? new Date(Date.now() + horas * 3600e3).toISOString();
+      usuarios = usuarios.map((x) => (x.id === u.id ? { ...x, bloqueado_ate: ate } : x));
+      renderUsuarios();
+      status.textContent = desbloquear
+        ? `${u.nome} desbloqueado. Já pode entrar.`
+        : `${u.nome} bloqueado até ${fmtDataHora(ate)}. A sessão aberta cai em até 1 hora; no login aparece "Senha inválida".`;
+    } catch (err) {
+      console.error('[analytics] bloquear', err);
       status.textContent = 'Falha de conexão. Tente de novo.';
       btn.disabled = false;
     }

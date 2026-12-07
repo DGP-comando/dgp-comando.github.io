@@ -65,3 +65,12 @@ test('ordenação numérica e alfabética pt-BR, sem mutar a lista', () => {
   assert.deepEqual(ordena(USR, 'nome', false).map((u) => u.nome), ['Ana Conceição', 'Bruno', 'Célia', 'Davi', 'Edu']);
   assert.deepEqual(USR.map((u) => u.id), antes);
 });
+
+test('bloqueado: só com bloqueado_ate no futuro', async () => {
+  const { bloqueado } = await import('./datageoAnalytics.js');
+  const agora = Date.parse('2026-12-07T12:00:00Z');
+  assert.equal(bloqueado({ bloqueado_ate: '2026-12-08T12:00:00Z' }, agora), true);
+  assert.equal(bloqueado({ bloqueado_ate: '2026-12-06T12:00:00Z' }, agora), false);
+  assert.equal(bloqueado({ bloqueado_ate: null }, agora), false);
+  assert.equal(bloqueado({}, agora), false); // resumo antigo, sem o campo
+});

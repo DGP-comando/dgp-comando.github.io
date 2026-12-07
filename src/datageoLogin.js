@@ -121,7 +121,10 @@ async function passoLogin(form, aviso) {
     enviar: async ([login, senha]) => {
       const { data, error } = await getAuth().signInWithPassword(credenciais(login, senha));
       if (error) {
-        return { erro: error.status === 400 ? 'Login ou senha incorretos.' : error.message };
+        // Conta bloqueada (ban do Auth, código user_banned) recebe a mesma mensagem da senha
+        // errada: quem está bloqueado não fica sabendo do bloqueio.
+        const credencialRecusada = error.status === 400 || error.code === 'user_banned';
+        return { erro: credencialRecusada ? 'Senha inválida.' : error.message };
       }
       return data.user;
     },
