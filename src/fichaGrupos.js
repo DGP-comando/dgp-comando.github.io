@@ -57,3 +57,19 @@ export function agruparSecoes(secoes, escolhas = null) {
   if (resto.length) grupos.push({ id: OUTROS.id, titulo: OUTROS.titulo, aberto: grupoAberto(OUTROS, escolhas), secoes: resto });
   return grupos;
 }
+
+const SECAO = /^<section class="fx-section"><h3>([\s\S]*?)<\/h3>([\s\S]*)<\/section>$/;
+
+/**
+ * Título da seção vira botão que recolhe o conteúdo. `html` é o que o builder
+ * devolve (`section()` de datageoFicha/Caf/Getec, título já escapado); fora
+ * desse formato volta intacto. `nome` é a chave do builder (\w+).
+ */
+export function secaoRecolhivel(nome, html, aberta = true) {
+  const m = SECAO.exec(html);
+  if (!m) return html;
+  const corpo = `fx-secao-${nome}`;
+  return `<section class="fx-section${aberta ? '' : ' is-collapsed'}" data-secao="${nome}">` +
+    `<h3><button type="button" class="fx-secao-header" aria-expanded="${aberta}" aria-controls="${corpo}">${m[1]}</button></h3>` +
+    `<div class="fx-secao-corpo" id="${corpo}"${aberta ? '' : ' hidden'}>${m[2]}</div></section>`;
+}

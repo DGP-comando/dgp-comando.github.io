@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { GRUPOS, agruparSecoes } from './fichaGrupos.js';
+import { GRUPOS, agruparSecoes, secaoRecolhivel } from './fichaGrupos.js';
 
 /** Chaves de SECTIONS lidas do fonte, sem importar a ficha (que puxa os módulos de camada e do navegador). */
 function buildersDaFicha() {
@@ -35,4 +35,16 @@ test('escolha do usuário vence o padrão só no grupo escolhido; seção descon
     { producao: false, outros: true, lixo: 'x' },
   );
   assert.deepEqual(g.map((x) => [x.id, x.aberto]), [['producao', false], ['agua', true], ['outros', true]]);
+});
+
+test('título da seção recolhe o conteúdo; html fora do formato passa intacto', () => {
+  const html = '<section class="fx-section"><h3>Focos de calor · INPE</h3><div>12 focos</div></section>';
+  const aberta = secaoRecolhivel('queimadasInpe', html);
+  assert.match(aberta, /<h3><button type="button" class="fx-secao-header" aria-expanded="true" aria-controls="fx-secao-queimadasInpe">Focos de calor · INPE<\/button><\/h3>/);
+  assert.match(aberta, /<div class="fx-secao-corpo" id="fx-secao-queimadasInpe"><div>12 focos<\/div><\/div><\/section>$/);
+  const fechada = secaoRecolhivel('queimadasInpe', html, false);
+  assert.match(fechada, /class="fx-section is-collapsed"/);
+  assert.match(fechada, /aria-expanded="false"/);
+  assert.match(fechada, /id="fx-secao-queimadasInpe" hidden>/);
+  assert.equal(secaoRecolhivel('x', '<div>outra coisa</div>'), '<div>outra coisa</div>');
 });

@@ -8,6 +8,7 @@
 //
 // Os builders se agrupam em blocos recolhiveis (fichaGrupos.js), na ordem de
 // leitura do secretario; builder novo = entrada aqui + nome num grupo de la.
+// O titulo de cada secao tambem recolhe o conteudo (escolha salva por builder).
 //
 // EXTENSIVEL POR DESENHO: cada bloco e um builder em SECTIONS que recebe
 // {ficha, info, climaHist} e devolve HTML (ou null para omitir a secao).
@@ -41,7 +42,7 @@ import { getAspectosFisicos } from './data/aspectosFisicos.js';
 import { getOttobacias } from './data/ottobacias.js';
 import { FORMAS, getVigiagua } from './data/vigiagua.js';
 import { getQueimadasInpe } from './data/queimadasInpe.js';
-import { agruparSecoes } from './fichaGrupos.js';
+import { agruparSecoes, secaoRecolhivel } from './fichaGrupos.js';
 import { registrar } from './data/acessoLog.js';
 
 const esc = (t) =>
@@ -933,6 +934,22 @@ function injectStyles() {
       color: #7dd3fc; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
       border-bottom: 1px dashed rgba(125, 211, 252, 0.25); padding-bottom: 3px; margin-bottom: 6px;
     }
+    /* Título da seção também recolhe (seta menor que a do grupo). */
+    #datageo-ficha .fx-secao-header {
+      display: flex; align-items: center; gap: 5px; width: 100%; padding: 0;
+      font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left;
+      color: inherit; background: none; border: 0; cursor: pointer;
+    }
+    #datageo-ficha .fx-secao-header::before {
+      content: ''; width: 0; height: 0; flex: none;
+      border: 3px solid transparent; border-left: 4px solid currentColor; border-right: 0;
+      transform: rotate(90deg); transition: transform 0.15s;
+    }
+    #datageo-ficha .fx-section.is-collapsed .fx-secao-header::before { transform: none; }
+    #datageo-ficha .fx-section.is-collapsed h3 { color: rgba(125, 211, 252, 0.6); margin-bottom: 0; }
+    #datageo-ficha .fx-secao-header:hover { color: #e0f2fe; }
+    #datageo-ficha .fx-secao-header:focus-visible { outline: 1px solid #67e8f9; outline-offset: 2px; }
+    #datageo-ficha .fx-secao-corpo[hidden] { display: none; }
     #datageo-ficha .fx-up { color: #22c55e; }
     #datageo-ficha .fx-down { color: #ef4444; }
     #datageo-ficha .fx-dim { color: #64748b; }
@@ -979,6 +996,7 @@ function injectStyles() {
       }
       #datageo-ficha .fx-body { font-size: 12px; }
       #datageo-ficha .fx-grupo-header { min-height: 36px; font-size: 11px; }
+      #datageo-ficha .fx-secao-header { min-height: 32px; }
       #datageo-ficha .fx-close { font-size: 20px; padding: 6px; }
       #datageo-ficha .fx-watch { right: 50px; top: 12px; }
     }
@@ -992,11 +1010,13 @@ let _requestSeq = 0;
 // --- grupos recolhiveis (mesmo gesto do painel de camadas) -----------------
 
 const GRUPOS_KEY = 'dgp:ficha-grupos-abertos';
+// Seções dentro do grupo, pela chave do builder; sem escolha = aberta.
+const SECOES_KEY = 'dgp:ficha-secoes-abertas';
 
-/** Escolhas do usuario ({id: aberto}); grupo sem escolha segue o padrao de fichaGrupos.js. */
-function lerEscolhasGrupos() {
+/** Escolhas do usuario ({id: aberto}); grupo/seção sem escolha segue o padrao. */
+function lerEscolhas(chave) {
   try {
-    const salvo = JSON.parse(localStorage.getItem(GRUPOS_KEY) ?? 'null');
+    const salvo = JSON.parse(localStorage.getItem(chave) ?? 'null');
     return salvo && typeof salvo === 'object' && !Array.isArray(salvo) ? salvo : {};
   } catch {
     return {};
@@ -1020,10 +1040,23 @@ function alternarGrupo(header) {
   header.setAttribute('aria-expanded', String(abrir));
   header.classList.toggle('is-open', abrir);
   if (corpo) corpo.hidden = !abrir;
-  const escolhas = { ...lerEscolhasGrupos(), [id]: abrir };
+  salvarEscolha(GRUPOS_KEY, id, abrir);
+}
+
+function salvarEscolha(chave, id, aberto) {
   try {
-    localStorage.setItem(GRUPOS_KEY, JSON.stringify(escolhas));
+    localStorage.setItem(chave, JSON.stringify({ ...lerEscolhas(chave), [id]: aberto }));
   } catch { /* sem storage (modo privado): vale so nesta ficha */ }
+}
+
+function alternarSecao(botao) {
+  const secao = botao.closest('.fx-section');
+  const abrir = botao.getAttribute('aria-expanded') !== 'true';
+  botao.setAttribute('aria-expanded', String(abrir));
+  secao.classList.toggle('is-collapsed', !abrir);
+  const corpo = secao.querySelector(':scope > .fx-secao-corpo');
+  if (corpo) corpo.hidden = !abrir;
+  salvarEscolha(SECOES_KEY, secao.dataset.secao, abrir);
 }
 
 function ensurePanel() {
@@ -1043,6 +1076,8 @@ function ensurePanel() {
   _panel.querySelector('.fx-body').addEventListener('click', (e) => {
     const header = e.target.closest?.('.fx-grupo-header');
     if (header) alternarGrupo(header);
+    const secao = e.target.closest?.('.fx-secao-header');
+    if (secao) alternarSecao(secao);
   });
   _panel.querySelector('.fx-watch').addEventListener('click', toggleWatch);
   // A lista de vigiados pode mudar pelo painel VIGILÂNCIA (botão ✕).
@@ -1139,7 +1174,9 @@ async function renderSecoes(panel, seq, carregar) {
         return { nome, html: null };
       }
     }).filter((s) => s.html);
-    const html = agruparSecoes(secoes, lerEscolhasGrupos()).map(grupoHtml).join('');
+    const abertas = lerEscolhas(SECOES_KEY);
+    const recolhiveis = secoes.map((s) => ({ ...s, html: secaoRecolhivel(s.nome, s.html, abertas[s.nome] !== false) }));
+    const html = agruparSecoes(recolhiveis, lerEscolhas(GRUPOS_KEY)).map(grupoHtml).join('');
     panel.querySelector('.fx-body').innerHTML =
       html || '<div class="fx-loading">Sem dados quantificáveis para este recorte.</div>';
   } catch (err) {
