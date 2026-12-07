@@ -54,7 +54,7 @@ const hexAlpha = (hex, alpha) => {
   return `rgba(${r},${g},${b},${alpha})`;
 };
 
-function territorioLayer(spec, { onClick = null } = {}) {
+export function territorioLayer(spec, { onClick = null } = {}) {
   const { id, cssColor, labelOf, labelMaxDist, tooltipOf } = spec;
   const fillAlpha = spec.fillAlpha ?? 0.25;
   const key = id.replace(/^datageo-/, '');

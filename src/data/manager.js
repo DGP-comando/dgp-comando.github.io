@@ -37,6 +37,7 @@ const LAYER_CATEGORY_ORDER = Object.freeze([
   'IDR-Paraná',
   'Defesa Agropecuária',
   'Logística agro',
+  'Economia e desenvolvimento',
   'Transporte',
   'Energia e conectividade',
   'Saúde e proteção social',

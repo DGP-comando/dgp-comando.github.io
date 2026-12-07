@@ -92,6 +92,14 @@ export const DATA_CREDITS = [
       '(WFS de dados abertos do TerraBrasilis, ao vivo)',
   },
   {
+    key: 'ipardes-bde',
+    html:
+      'IPDM, PIB municipal, emprego formal (RAIS), finanças municipais, IDH-M, mortalidade, IDEB, saneamento, ' +
+      'produção agrícola, rebanho, projeção populacional e as 12 regionalizações oficiais: ' +
+      '<a href="https://www.ipardes.pr.gov.br/Pagina/Base-de-Dados-do-Estado" target="_blank" rel="noopener">extraído da BDEweb/IPARDES</a> ' +
+      '(fontes originais citadas em cada seção)',
+  },
+  {
     key: 'ms-sisagua',
     html:
       'Captação, população abastecida e qualidade da água para consumo humano: ' +

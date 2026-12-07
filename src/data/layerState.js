@@ -18,12 +18,12 @@ const PENDING_TRACKING_POLL_MS = 1_000;
 const TRACKING_ID_GRAMMAR = /^[0-9a-z~_-]{1,16}$/;
 /**
  * Ceilings for the untrusted v2 layer fields. Both are above any legitimate
- * payload (every registered layer at once, with two-character tokens, is ~140
- * chars; a dozen short option assignments), so a value past them is malformed
+ * payload (every registered layer at once, with two-character tokens, is ~370
+ * chars since the IPARDES layers; a dozen short option assignments), so a value past them is malformed
  * or hostile. Reject the WHOLE payload, matching the unknown-token rule —
  * never salvage a prefix.
  */
-const MAX_ENABLED_LAYERS_CHARS = 256;
+const MAX_ENABLED_LAYERS_CHARS = 512;
 const MAX_LAYER_OPTIONS_CHARS = 512;
 export const LAYER_STATE_STORAGE_KEY = 'gev:layer-state:v2';
 export const LAYER_RESTORE_ORIGINS = Object.freeze({
@@ -401,6 +401,34 @@ export const LAYER_STATE_REGISTRY = Object.freeze([
   Object.freeze({ id: 'datageo-vigiagua', token: 'Uc', disposition: 'enabled-only' }),
   // 'Qi' = focos de calor do INPE (Programa Queimadas).
   Object.freeze({ id: 'datageo-queimadas-inpe', token: 'Qi', disposition: 'enabled-only' }),
+  // Prefixo 'I' (Ib em diante) = coropléticos do IPARDES ('Ia' já é outra camada).
+  Object.freeze({ id: 'datageo-ipardes-ipdm', token: 'Ib', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-ipardes-pib-pc', token: 'Ic', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-ipardes-vab-agro', token: 'Id', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-ipardes-emprego', token: 'Ie', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-ipardes-remuneracao', token: 'If', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-ipardes-receita-pc', token: 'Ig', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-ipardes-fpm', token: 'Ih', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-ipardes-producao-agricola', token: 'Ii', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-ipardes-idhm', token: 'Ij', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-ipardes-mortalidade-infantil', token: 'Ik', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-ipardes-ideb', token: 'Il', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-ipardes-alfabetizacao', token: 'Im', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-ipardes-projecao', token: 'In', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-ipardes-esgoto', token: 'Io', disposition: 'enabled-only' }),
+  // Prefixo 'R' (Ra em diante) = regionalizações oficiais (IPARDES).
+  Object.freeze({ id: 'datageo-reg-rs', token: 'Ra', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-reg-nre', token: 'Rb', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-reg-seab', token: 'Rc', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-reg-sedef', token: 'Rd', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-reg-ra', token: 'Re', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-reg-rgeo', token: 'Rf', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-reg-rgint', token: 'Rg', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-reg-rgi', token: 'Rh', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-reg-mrg', token: 'Ri', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-reg-rm', token: 'Rj', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-reg-bacia', token: 'Rk', disposition: 'enabled-only' }),
+  Object.freeze({ id: 'datageo-reg-comarca', token: 'Rl', disposition: 'enabled-only' }),
 ]);
 
 export const REGISTERED_LAYER_IDS = Object.freeze(LAYER_STATE_REGISTRY.map((entry) => entry.id));

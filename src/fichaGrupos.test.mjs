@@ -5,10 +5,15 @@ import { GRUPOS, agruparSecoes, secaoRecolhivel } from './fichaGrupos.js';
 
 /** Chaves de SECTIONS lidas do fonte, sem importar a ficha (que puxa os módulos de camada e do navegador). */
 function buildersDaFicha() {
-  const fonte = readFileSync(new URL('./datageoFicha.js', import.meta.url), 'utf8');
-  const ini = fonte.indexOf('const SECTIONS = {');
-  const bloco = fonte.slice(ini, fonte.indexOf('\n};', ini));
-  return [...bloco.matchAll(/^ {2}(?:async )?(\w+)\s*(?:\(|:)/gm)].map((m) => m[1]);
+  // SECTIONS da ficha + os blocos que ela espalha ("...IPARDES_SECTIONS", de datageoFichaIpardes.js).
+  const blocos = [['./datageoFicha.js', 'const SECTIONS = {'], ['./datageoFichaIpardes.js', 'export const IPARDES_SECTIONS = {']];
+  return blocos.flatMap(([arq, marca]) => {
+    const fonte = readFileSync(new URL(arq, import.meta.url), 'utf8');
+    const ini = fonte.indexOf(marca);
+    assert.ok(ini >= 0, `${marca} não encontrado em ${arq}`);
+    const bloco = fonte.slice(ini, fonte.indexOf('\n};', ini));
+    return [...bloco.matchAll(/^ {2}(?:async )?(\w+)\s*(?:\(|:)/gm)].map((m) => m[1]);
+  });
 }
 
 test('todo builder da ficha está em exatamente um grupo', () => {

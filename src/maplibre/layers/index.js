@@ -34,6 +34,7 @@ import umidadeSolo from './umidadeSolo.js';
 import queimadasInpe from './queimadasInpe.js';
 import gdSolar from './gdSolar.js';
 import elNino from './elNino.js';
+import ipardes from './ipardes.js';
 
 export const LAYER_ORDER = [
   'datageo-municipios',
@@ -100,6 +101,7 @@ const all = [
   ...queimadasInpe,
   ...gdSolar,
   ...elNino,
+  ...ipardes,
 ];
 
 const rank = (id) => {

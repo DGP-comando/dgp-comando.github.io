@@ -154,7 +154,7 @@ export function listaNomes(ibges, nomes, max = 12) {
   return resto > 0 ? `${lista.slice(0, max).join(', ')} e mais ${resto}` : lista.join(', ');
 }
 
-function linhasAgregado(ibges, x) {
+export function linhasAgregado(ibges, x) {
   const ag = agregadoMunicipal(ibges, x?.info);
   return [
     ['População', ag?.pop ? `${fmtIntTip(ag.pop)} hab.${ag.popAno ? ` (${ag.popAno})` : ''}` : ''],
