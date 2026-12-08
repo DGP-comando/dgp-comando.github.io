@@ -412,5 +412,6 @@ export default [
   territorioLayer(S.ucsEstaduais),
   territorioLayer(S.regionaisIdr, { onClick: (p) => openFichaRegiao(fichaRegionalIdr(p)) }),
   territorioLayer(S.associacoes),
+  territorioLayer(S.perimetrosUrbanos),
   carLayer,
 ];

@@ -81,6 +81,7 @@ const LAYERS = [
   { id: 'datageo-assentamentos', expect: /INCRA\/SIPRA/, view: { lon: -52.3, lat: -25.3, alt: 220_000 } },
   { id: 'datageo-regionais-idr', expect: /IDR-Paraná/, view: { lon: -51.5, lat: -24.7, alt: 900_000 } },
   { id: 'datageo-associacoes', expect: /SECID-PR/, view: { lon: -51.5, lat: -24.7, alt: 900_000 } },
+  { id: 'datageo-perimetros-urbanos', expect: /Paranacidade/, view: { lon: -53.743, lat: -24.725, alt: 25_000 } },
 ];
 
 try {

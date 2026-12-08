@@ -307,6 +307,36 @@ export function regionalIdrTooltip(p, x) {
   });
 }
 
+/** % da extensão de vias do perímetro com o serviço (null = sem levantamento). */
+const pctVias = (v) => (v == null ? '' : fmtPct(v, 0, true));
+
+export function perimetroUrbanoTooltip(p) {
+  const sede = p.nome === 'Sede';
+  return tipCard({
+    icon: '🏙️',
+    title: sede ? `${p.municipio} (sede)` : p.nome,
+    subtitle: sede ? 'Perímetro urbano' : `Perímetro urbano · ${p.municipio}`,
+    rows: [
+      ['Lei', p.lei],
+      ['Área', p.area_ha ? `${fmtNum(p.area_ha, p.area_ha < 100 ? 1 : 0)} ha` : ''],
+      ['Vias', p.vias_m ? `${fmtNum(p.vias_m / 1000, 1)} km` : ''],
+      ['Equipamentos', p.equip ? fmtIntTip(p.equip) : ''],
+    ],
+    sections: [{
+      title: 'Vias atendidas',
+      rows: [
+        ['Pavimento', pctVias(p.pav)],
+        ['Iluminação', pctVias(p.ilum)],
+        ['Água', pctVias(p.agua)],
+        ['Esgoto', pctVias(p.esgoto)],
+        ['Drenagem', pctVias(p.drenagem)],
+      ],
+    }],
+    note: p.pav == null ? 'Sem levantamento de infraestrutura para este perímetro.' : '',
+    source: 'Paraná Interativo · Paranacidade/SECID-PR',
+  });
+}
+
 export function associacaoTooltip(p, x) {
   const ibges = p.municipios ?? [];
   return tipCard({
@@ -434,5 +464,20 @@ export const TERRITORIO_SPECS = Object.freeze({
     labelMaxDist: 1_800_000,
     tooltipOf: associacaoTooltip,
     agregaMunicipios: true,
+  },
+  // 1.064 perímetros legais (sede, distritos, vilas rurais, áreas industriais),
+  // pequenos: rótulo só de perto.
+  perimetrosUrbanos: {
+    id: 'datageo-perimetros-urbanos',
+    category: 'Limites e regiões',
+    name: 'Perímetros urbanos',
+    icon: '🏙️',
+    source: 'SECID-PR · Paranacidade',
+    url: '/data/perimetros-urbanos-pr.geojson',
+    cssColor: '#fb923c',
+    fillAlpha: 0.15,
+    labelOf: (p) => (p.nome === 'Sede' ? p.municipio : p.nome),
+    labelMaxDist: 120_000,
+    tooltipOf: perimetroUrbanoTooltip,
   },
 });

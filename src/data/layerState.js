@@ -401,6 +401,8 @@ export const LAYER_STATE_REGISTRY = Object.freeze([
   Object.freeze({ id: 'datageo-vigiagua', token: 'Uc', disposition: 'enabled-only' }),
   // 'Qi' = focos de calor do INPE (Programa Queimadas).
   Object.freeze({ id: 'datageo-queimadas-inpe', token: 'Qi', disposition: 'enabled-only' }),
+  // 'Qp' = perímetros urbanos (Paraná Interativo, SECID-PR).
+  Object.freeze({ id: 'datageo-perimetros-urbanos', token: 'Qp', disposition: 'enabled-only' }),
   // Prefixo 'I' (Ib em diante) = coropléticos do IPARDES ('Ia' já é outra camada).
   Object.freeze({ id: 'datageo-ipardes-ipdm', token: 'Ib', disposition: 'enabled-only' }),
   Object.freeze({ id: 'datageo-ipardes-pib-pc', token: 'Ic', disposition: 'enabled-only' }),

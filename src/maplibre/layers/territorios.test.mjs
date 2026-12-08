@@ -22,7 +22,7 @@ const square = (x, y, s = 1) => [[x, y], [x + s, y], [x + s, y + s], [x, y + s],
 test('camadas na ordem e com os ids/categorias do app', () => {
   assert.deepEqual(layers.map((l) => l.id), [
     'datageo-terras-indigenas', 'datageo-quilombolas', 'datageo-assentamentos', 'datageo-faxinais-territorios',
-    'datageo-ucs-federais', 'datageo-ucs-estaduais', 'datageo-regionais-idr', 'datageo-associacoes', 'datageo-car',
+    'datageo-ucs-federais', 'datageo-ucs-estaduais', 'datageo-regionais-idr', 'datageo-associacoes', 'datageo-perimetros-urbanos', 'datageo-car',
   ]);
   const cat = Object.fromEntries(layers.map((l) => [l.id, l.category]));
   assert.equal(cat['datageo-terras-indigenas'], 'Territórios e povos');
@@ -253,4 +253,26 @@ test('CAR: células da vista e do município em foco', () => {
   assert.equal(wantedCells({ lat: -25.1, lon: -51.1 }, index, { focus: bbox })[0], '-101_-205');
   // Só células existentes.
   assert.deepEqual(cellsInBbox([0, 0, 1, 1], index), []);
+});
+
+test('perímetros urbanos: tooltip com lei, área e infraestrutura das vias', async () => {
+  const { perimetroUrbanoTooltip } = await import('../../data/territoriosSpec.js');
+  const html = perimetroUrbanoTooltip({
+    nome: 'Sede', municipio: 'Toledo', lei: '2364/2021', area_ha: 8011.8, vias_m: 796069,
+    pav: 95.4, ilum: 79.4, agua: 82.2, esgoto: 72.4, drenagem: 4.6, equip: 153,
+  });
+  assert.match(html, /Toledo \(sede\)/);
+  assert.match(html, /2364\/2021/);
+  assert.match(html, /8\.012 ha/);
+  assert.match(html, /95%/);
+  const semDado = perimetroUrbanoTooltip({ nome: 'Linha São Paulo', municipio: 'Toledo', lei: '2364/2021', area_ha: 6.2, pav: null });
+  assert.match(semDado, /Sem levantamento/);
+  assert.doesNotMatch(semDado, /Pavimento/);
+});
+
+test('perímetros urbanos: GeoJSON cobre os 399 municípios', () => {
+  const g = readJson('public/data/perimetros-urbanos-pr.geojson');
+  assert.ok(g.features.length >= 1000);
+  assert.equal(new Set(g.features.map((f) => f.properties.ibge)).size, 399);
+  assert.ok(g.features.every((f) => /^41\d{5}$/.test(f.properties.ibge) && f.geometry));
 });

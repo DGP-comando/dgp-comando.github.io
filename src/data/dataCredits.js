@@ -182,6 +182,12 @@ export const DATA_CREDITS = [
       '<a href="https://www.secid.pr.gov.br/Categoria-de-Endereco/Associacoes-Regionais-de-Municipios-do-Parana" target="_blank" rel="noopener">SECID-PR, Associações Regionais de Municípios</a>',
   },
   {
+    key: 'secid-perimetros-urbanos',
+    html:
+      'Perímetros urbanos: ' +
+      '<a href="https://paranainterativo.pr.gov.br/" target="_blank" rel="noopener">Paraná Interativo (Paranacidade/SECID-PR)</a>, serviço Perimetro_Urbano',
+  },
+  {
     key: 'rotas-turisticas',
     html: 'Rotas turísticas: Rota do Queijo Paranaense e Rota da Uva e do Vinho do Paraná',
   },

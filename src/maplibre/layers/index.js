@@ -43,7 +43,7 @@ export const LAYER_ORDER = [
   'datageo-ucs-estaduais', 'datageo-outorgas', 'datageo-pivos', 'datageo-vigiagua', 'datageo-umidade-solo', 'datageo-licenciamento', 'datageo-queimadas-inpe', 'datageo-regionais-idr',
   // Grupo IDR-Paraná: unidades (escritórios) primeiro, estações de pesquisa em seguida.
   'datageo-unidades-idr', 'datageo-estacoes-idr', 'datageo-fontes-protegidas',
-  'datageo-associacoes', 'datageo-cnes-saude', 'datageo-equipamentos-suas',
+  'datageo-associacoes', 'datageo-perimetros-urbanos', 'datageo-cnes-saude', 'datageo-equipamentos-suas',
   'datageo-car', 'datageo-caf', 'datageo-caf-pj',
   'datageo-clima', 'datageo-rios', 'datageo-cemaden', 'datageo-irtc', 'datageo-dengue', 'datageo-ar',
   'datageo-anomalias', 'datageo-incidentes', 'datageo-infohidro', 'datageo-maritimo',
