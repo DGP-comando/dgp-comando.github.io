@@ -10094,6 +10094,9 @@ export class StyleManager {
     this._focusMunicipioBtn.addEventListener('click', this._focusMunicipioHandler);
     this._municipioSelecionadoHandler = (event) => {
       const selecionado = event?.detail ?? null;
+      // Último clique ganha na órbita (tecla O): selecionar um município
+      // desbanca o POI ativo, e clicar num POI depois volta a defini-lo.
+      if (selecionado) this._currentPoi = null;
       this._focusMunicipioBtn.disabled = !selecionado;
       this._focusMunicipioBtn.title = selecionado
         ? `Aproximar a ${selecionado.nome}, com todas as camadas visíveis`

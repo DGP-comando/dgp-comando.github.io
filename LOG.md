@@ -6,6 +6,44 @@
 
 ---
 
+## Sessão 2026-12-06: focos de calor do INPE e fichas recolhíveis
+
+Pedido: integrar o Programa Queimadas do INPE como camada no grupo Ambiente,
+com resumo nas fichas municipal e regional; depois reorganizar as fichas para
+o novo secretário da agricultura e meio ambiente, com grupos e seções que
+recolhem como no painel de camadas, tudo fechado por padrão.
+
+- **INPE** (`src/data/queimadasInpe.js`, camada `datageo-queimadas-inpe`,
+  token `Qi`): WFS do TerraBrasilis, CORS aberto, filtro `id_1=41`. A série
+  comparável é a do satélite de referência (AQUA_M-T, camada `_satref`); a
+  camada do mapa mostra todos os satélites em 7 dias, por idade do foco. A
+  ficha mostra referência em 7/30 dias, todos os satélites em 48 h/7/30 dias,
+  último foco e máximos; na regional, os 3 municípios com mais focos.
+  `-999` e null viram ausente; consulta lenta tem timeout (8 s na ficha) e
+  falha não entra no cache. Commit `d24ef88`.
+- **Grupos** (`src/fichaGrupos.js`): Produção agropecuária, Meio ambiente e
+  riscos (com dengue), Água, Clima e relevo, IDR, População/proteção
+  social/segurança, Noticiário. Builder sem grupo cai em "Outras informações"
+  e o teste de cobertura acusa. `SECTIONS` virou objeto com métodos: o build
+  minifica nomes de função, e agrupar por `fn.name` jogaria tudo em "Outras
+  informações" em produção. Commit `5cbcb4d`.
+- **Seções**: `secaoRecolhivel` troca o `<h3>` de cada `section()` por botão
+  com `aria-expanded`/`aria-controls`. Os QAs continuam achando a seção pelo
+  texto do título. Commit `cc4d04c`.
+- **Tudo fechado por padrão**: só abre o que o usuário abriu por último
+  (`aberto(escolhas, id)`), salvo em `dgp:ficha-grupos-abertos:v2` e
+  `dgp:ficha-secoes-abertas:v2`. As chaves antigas são apagadas ao carregar,
+  então todos reabrem a ficha fechada uma vez. Commit `96e4aea`.
+- **Pegadinha de QA**: editar `datageoFicha.js` com o vite no ar (HMR) faz o
+  `import('/src/datageoFicha.js')` do teste abrir um segundo
+  `#datageo-ficha`, e QAs de ficha regional falham. Reiniciar o vite resolve;
+  `TaskStop` não mata o node, derrubar pela porta 4174.
+- Verificação: `npm test` (3.011), build, checagem no navegador com
+  `?semlogin` e `qa-queimadas-inpe`/`qa-vigiagua` 5/5. Sem login, dengue, IRTC
+  e FIRMS não aparecem na ficha de teste.
+
+---
+
 ## Sessão 2026-11-27: logo com o Paraná no lugar do globo
 
 Pedido: trocar o globo da logo (God's Eye) pelo contorno do Paraná com
@@ -302,6 +340,7 @@ republicada a cada etapa.
   - Aba Log completo: filtros e CSV paginado em blocos de 1000.
   - Matrícula derivada do e-mail `<matricula>@sisater.local` (`datageo_matricula`), porque o `user_metadata` é editável pelo próprio usuário.
 - **Revogar e reativar** (ações da `datageo-usuarios`, migration 050). O resumo lista revogados (chave `datageo` presente e `false`). Revogados em 2026-10-20: edtadeu1@gmail.com, 1697 e teste@teste.com.
+- **Bloquear e desbloquear** (2026-12-07; ações da `datageo-usuarios`, migration 059 do c2). Ban temporário do Supabase Auth (`ban_duration`, 1 a 720 h), só para contas com a chave `datageo` e nunca admin. Vale para a conta inteira, inclusive no c2. Login bloqueado mostra "Senha inválida.", a mesma mensagem de qualquer credencial recusada. Sessão aberta cai na renovação do token (até 1 h). O resumo traz `bloqueado_ate`.
 - **Usuário externo** (`app_metadata.datageo_externo`, `src/data/acessoExterno.js`, migrations 051/053).
   - O bucket `datageo-privado` é negado na policy.
   - As 22 camadas de `CAMADAS_PRIVADAS` não são registradas, a busca de pessoas some e o `dgFetchData` devolve 403 para `/privado/` sem fazer requisição.
