@@ -30,6 +30,7 @@ import { getExtensionistas } from './data/servidoresIdr.js';
 import { getSusaf } from './data/susaf.js';
 import { gerenteDaRegional, getGerentes } from './data/gerentesIdr.js';
 import { linhasCabecalho } from './fichaCabecalho.js';
+import { getChefiasOrgaos, getUnidadesIdr } from './data/chefiasOrgaos.js';
 import { getOutorgasMunicipios } from './maplibre/layers/outorgas.js';
 import { getLicencasMunicipios } from './maplibre/layers/licenciamento.js';
 import { getCaf, periodo } from './data/cafFamilias.js';
@@ -927,6 +928,22 @@ function injectStyles() {
     #datageo-ficha .fx-resumo { margin-top: 6px; display: grid; gap: 2px; font-size: 11px; color: #94a3b8; }
     #datageo-ficha .fx-resumo:empty { display: none; }
     #datageo-ficha .fx-resumo b { color: #e2e8f0; font-weight: 600; }
+    #datageo-ficha .fx-header { position: relative; z-index: 2; }
+    #datageo-ficha .fx-chefe { white-space: nowrap; }
+    #datageo-ficha .fx-contato { position: relative; outline: none; }
+    #datageo-ficha .fx-contato .fx-link { cursor: help; }
+    #datageo-ficha .fx-contato-tip {
+      display: none; position: absolute; left: 0; top: calc(100% + 4px); z-index: 20;
+      width: max-content; max-width: min(300px, 80vw); padding: 8px 10px;
+      background: #0b1220; border: 1px solid rgba(34, 211, 238, 0.35); border-radius: 4px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); font-size: 11px; line-height: 1.45; color: #cbd5e1;
+      white-space: normal;
+    }
+    #datageo-ficha .fx-contato-tip > * { display: block; }
+    #datageo-ficha .fx-contato-tip a { color: var(--accent, #22d3ee); }
+    #datageo-ficha .fx-tip-fonte { margin-top: 4px; font-size: 10px; }
+    #datageo-ficha .fx-contato:hover .fx-contato-tip,
+    #datageo-ficha .fx-contato:focus-within .fx-contato-tip { display: block; }
     #datageo-ficha .fx-close {
       position: absolute; top: 8px; right: 10px;
       background: none; border: none; color: #64748b; font-size: 16px; cursor: pointer;
@@ -1115,7 +1132,7 @@ function ensurePanel() {
     <button class="fx-watch" type="button" aria-pressed="false" hidden>VIGIAR</button>
     <div class="fx-header"><div class="fx-nome"></div><div class="fx-meta"></div><div class="fx-resumo"></div></div>
     <div class="fx-body"></div>
-    <div class="fx-fontes">SEAB/DERAL · IBGE · SINESP · TSE 2024 · InfoDengue · FIRMS · INMET · BR-DWGD · ANA · CEMADEN · AQICN · INCRA · SICAR/SFB · MDA · MDS · IAT · IDR · SISAGUA · INPE · IPARDES (BDEweb) · DataGeo PR</div>
+    <div class="fx-fontes">SEAB/DERAL · IBGE · SINESP · TSE 2024 · InfoDengue · FIRMS · INMET · BR-DWGD · ANA · CEMADEN · AQICN · INCRA · SICAR/SFB · MDA · MDS · IAT · IDR · SISAGUA · INPE · IPARDES (BDEweb) · ADAPAR · DataGeo PR</div>
   `;
   document.body.appendChild(_panel);
   _panel.querySelector('.fx-close').addEventListener('click', closeFicha);
@@ -1232,10 +1249,26 @@ async function renderSecoes(panel, seq, carregar) {
   }
 }
 
-/** Linhas [rótulo, valor] de linhasCabecalho no topo da ficha; [] limpa. */
+/** Valor de contato: e-mail vira mailto; o resto, texto. */
+const valorContato = (k, v) => (/e-mail/i.test(k) && /^[^\s@]+@[^\s@]+$/.test(v)
+  ? `<a href="mailto:${esc(v)}">${esc(v)}</a>` : esc(v));
+
+/**
+ * Nome do chefe. Com contato, fica destacado (como o extensionista com grupo)
+ * e o tooltip mostra o escritório; sem contato, só o nome.
+ */
+function chefeHtml(c) {
+  if (!c.contato.length) return `<b>${esc(c.nome)}</b>`;
+  const linhas = c.contato.map(([k, v]) => `<span class="fx-tip-row"><span class="fx-dim">${esc(k)}</span> ${valorContato(k, v)}</span>`).join('');
+  return `<span class="fx-contato" tabindex="0"><span class="fx-link">${esc(c.nome)}</span>` +
+    `<span class="fx-contato-tip" role="tooltip"><b>${esc(c.escritorio)}</b><span class="fx-dim">${esc(c.cargo)}</span>` +
+    `${linhas}<span class="fx-dim fx-tip-fonte">Fonte: ${esc(c.fonte)}</span></span></span>`;
+}
+
+/** Linhas de linhasCabecalho no topo da ficha; [] limpa. */
 function mostrarResumo(panel, linhas) {
-  panel.querySelector('.fx-resumo').innerHTML =
-    linhas.map(([rotulo, valor]) => `<div>${esc(rotulo)}: <b>${esc(valor)}</b></div>`).join('');
+  panel.querySelector('.fx-resumo').innerHTML = linhas.map((l) =>
+    `<div>${esc(l.rotulo)}: <b>${esc(l.valor)}</b>${l.chefe ? ` <span class="fx-dim">·</span> <span class="fx-chefe">Chefe: ${chefeHtml(l.chefe)}</span>` : ''}</div>`).join('');
 }
 
 export async function openFicha({ ibge, nome, info }) {
@@ -1248,12 +1281,13 @@ export async function openFicha({ ibge, nome, info }) {
   anunciarSelecao();
   panel.querySelector('.fx-nome').textContent = nome;
   panel.querySelector('.fx-meta').textContent = `IBGE ${ibge}`;
-  mostrarResumo(panel, linhasCabecalho({ info }));
-  // Regional e chefe vêm de arquivos com cache (os mesmos da ficha): o topo
-  // completa sem esperar as consultas do Supabase.
-  void Promise.all([getIndicadores([ibge]), getGerentes()]).then(([ind, gerentes]) => {
-    if (seq === _requestSeq) mostrarResumo(panel, linhasCabecalho({ info, ind, gerentes }));
-  });
+  mostrarResumo(panel, linhasCabecalho({ ibge, info }));
+  // Regionais e chefias vêm de arquivos com cache: o topo completa sem
+  // esperar as consultas do Supabase. Nenhum desses loaders lança.
+  void Promise.all([getIndicadores([ibge]), getGerentes(), getChefiasOrgaos(), getUnidadesIdr()])
+    .then(([ind, gerentes, chefias, unidades]) => {
+      if (seq === _requestSeq) mostrarResumo(panel, linhasCabecalho({ ibge, info, ind, gerentes, chefias, unidades }));
+    });
 
   // Clima historico, estrutura fundiaria, indicadores e modulos fiscais sao
   // arquivos estaticos: em paralelo com o Supabase, e sem poder derrubar a

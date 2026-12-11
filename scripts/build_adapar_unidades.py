@@ -44,7 +44,8 @@ CAMPOS = {
     'E-mail': re.compile(r'^E-?mail\s*:\s*(\S+)', re.I),
     'Circunscrição': re.compile(r'^Circunscri[çc][ãa]o\s*:\s*(.+)$', re.I),
 }
-TITULO = re.compile(r'^(?:Escrit[óo]rio|Unidade)\s+(Regional|Local)\b.*?\bde\s+(.+?)\s*$', re.I)
+# "Escritório Local de X" e também "da Lapa", "do Sul"...
+TITULO = re.compile(r'^(?:Escrit[óo]rio|Unidade)\s+(Regional|Local)\b.*?\bd[aeo]s?\s+(.+?)\s*$', re.I)
 CHEFE = re.compile(r'^Chefe\b.*?(?:Regional|Local)\s+(.+)$', re.I)
 
 
@@ -63,7 +64,9 @@ def baixar(url: str, nome: str, refresh: bool) -> str:
 
 def paginas_regionais(refresh: bool) -> list[str]:
     t = baixar(INDICE, '_indice', refresh)
-    return sorted(set(re.findall(r'href="(https?://www\.adapar\.pr\.gov\.br/Pagina/Escritorio-Regional-de-[^"]+)"', t)))
+    # Links absolutos e relativos (o de Apucarana vem como "/Pagina/...").
+    caminhos = re.findall(r'href="(?:https?://www\.adapar\.pr\.gov\.br)?(/Pagina/Escritorio-Regional-de-[^"#?]+)"', t)
+    return sorted({f'https://www.adapar.pr.gov.br{c}' for c in caminhos})
 
 
 def texto(pagina: str) -> list[str]:
