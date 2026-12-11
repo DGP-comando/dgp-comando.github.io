@@ -29,6 +29,7 @@ import { mesAno } from './data/cadunicoRural.js';
 import { getExtensionistas } from './data/servidoresIdr.js';
 import { getSusaf } from './data/susaf.js';
 import { gerenteDaRegional, getGerentes } from './data/gerentesIdr.js';
+import { linhasCabecalho } from './fichaCabecalho.js';
 import { getOutorgasMunicipios } from './maplibre/layers/outorgas.js';
 import { getLicencasMunicipios } from './maplibre/layers/licenciamento.js';
 import { getCaf, periodo } from './data/cafFamilias.js';
@@ -149,10 +150,8 @@ const SECTIONS = {
       rows.push(`<div>${rotulo}: ${ind.associacoes
         .map((a) => `<b title="${esc(a.nome)}">${esc(a.sigla)}</b>`).join(' · ')}</div>`);
     }
-    if (ind.n === 1 && ind.regionais.length) {
-      rows.push(`<div>Regional IDR: <b>${esc(ind.regionais[0])}</b></div>`);
-    }
-    const ger = ind.regionais.length === 1 ? gerenteDaRegional(gerentes, ind.regionais[0]) : null;
+    // Na ficha municipal, regional e chefe regional ficam no topo (fichaCabecalho.js).
+    const ger = ind.n > 1 && ind.regionais.length === 1 ? gerenteDaRegional(gerentes, ind.regionais[0]) : null;
     if (ger) rows.push(`<div>Gerente regional: <b>${esc(ger.nome)}</b></div>`);
     const fonteGer = ger ? ` · gerente: RH do IDR${ger.referencia ? ` (${esc(ger.referencia)})` : ''}` : '';
     rows.push(`<div class="fx-dim">Agroindústrias: IDR + SIGSIF · estradas: OSM/DNIT/DER, convênios SEAB · associações: SECID-PR${fonteGer}</div>`);
@@ -925,6 +924,9 @@ function injectStyles() {
     }
     #datageo-ficha .fx-nome { color: #22d3ee; font-size: 15px; font-weight: 700; letter-spacing: 0.08em; }
     #datageo-ficha .fx-meta { color: #64748b; font-size: 10px; margin-top: 3px; }
+    #datageo-ficha .fx-resumo { margin-top: 6px; display: grid; gap: 2px; font-size: 11px; color: #94a3b8; }
+    #datageo-ficha .fx-resumo:empty { display: none; }
+    #datageo-ficha .fx-resumo b { color: #e2e8f0; font-weight: 600; }
     #datageo-ficha .fx-close {
       position: absolute; top: 8px; right: 10px;
       background: none; border: none; color: #64748b; font-size: 16px; cursor: pointer;
@@ -1111,7 +1113,7 @@ function ensurePanel() {
   _panel.innerHTML = `
     <button class="fx-close" title="Fechar (Esc)">✕</button>
     <button class="fx-watch" type="button" aria-pressed="false" hidden>VIGIAR</button>
-    <div class="fx-header"><div class="fx-nome"></div><div class="fx-meta"></div></div>
+    <div class="fx-header"><div class="fx-nome"></div><div class="fx-meta"></div><div class="fx-resumo"></div></div>
     <div class="fx-body"></div>
     <div class="fx-fontes">SEAB/DERAL · IBGE · SINESP · TSE 2024 · InfoDengue · FIRMS · INMET · BR-DWGD · ANA · CEMADEN · AQICN · INCRA · SICAR/SFB · MDA · MDS · IAT · IDR · SISAGUA · INPE · IPARDES (BDEweb) · DataGeo PR</div>
   `;
@@ -1230,6 +1232,12 @@ async function renderSecoes(panel, seq, carregar) {
   }
 }
 
+/** Linhas [rótulo, valor] de linhasCabecalho no topo da ficha; [] limpa. */
+function mostrarResumo(panel, linhas) {
+  panel.querySelector('.fx-resumo').innerHTML =
+    linhas.map(([rotulo, valor]) => `<div>${esc(rotulo)}: <b>${esc(valor)}</b></div>`).join('');
+}
+
 export async function openFicha({ ibge, nome, info }) {
   registrar('ficha_municipio', ibge, { nome });
   const panel = ensurePanel();
@@ -1239,8 +1247,13 @@ export async function openFicha({ ibge, nome, info }) {
   syncWatchButton();
   anunciarSelecao();
   panel.querySelector('.fx-nome').textContent = nome;
-  panel.querySelector('.fx-meta').textContent =
-    `IBGE ${ibge}` + (info?.prefeito ? ` · Prefeito: ${info.prefeito} (${info.partido})` : '');
+  panel.querySelector('.fx-meta').textContent = `IBGE ${ibge}`;
+  mostrarResumo(panel, linhasCabecalho({ info }));
+  // Regional e chefe vêm de arquivos com cache (os mesmos da ficha): o topo
+  // completa sem esperar as consultas do Supabase.
+  void Promise.all([getIndicadores([ibge]), getGerentes()]).then(([ind, gerentes]) => {
+    if (seq === _requestSeq) mostrarResumo(panel, linhasCabecalho({ info, ind, gerentes }));
+  });
 
   // Clima historico, estrutura fundiaria, indicadores e modulos fiscais sao
   // arquivos estaticos: em paralelo com o Supabase, e sem poder derrubar a
@@ -1342,6 +1355,7 @@ export async function openFichaRegiao({ nome, meta, ibges }) {
   syncWatchButton();
   panel.querySelector('.fx-nome').textContent = nome;
   panel.querySelector('.fx-meta').textContent = meta;
+  mostrarResumo(panel, []);
   await renderSecoes(panel, seq, async () => {
     const [ind, car, info, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe, ipd] = await Promise.all([
       getIndicadores(ibges),
@@ -1385,6 +1399,7 @@ export async function openPainel({ nome, meta, carregar, aoMontar = null }) {
   syncWatchButton();
   panel.querySelector('.fx-nome').textContent = nome;
   panel.querySelector('.fx-meta').textContent = meta;
+  mostrarResumo(panel, []);
   const body = panel.querySelector('.fx-body');
   body.innerHTML = '<div class="fx-loading">Carregando o cadastro…</div>';
   try {
