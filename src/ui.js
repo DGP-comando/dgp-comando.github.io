@@ -8236,8 +8236,8 @@ export class StyleManager {
       this._stopOrbit();
       return { ok: true, orbiting: false };
     }
-    if (!this._currentTarget) {
-      return { ok: false, orbiting: false, error: 'No active landmark to orbit — fly to a landmark first' };
+    if (!this._resolveOrbitTarget()) {
+      return { ok: false, orbiting: false, error: 'Nothing to orbit — no camera view available' };
     }
     this._toggleOrbit();
     return { ok: true, orbiting: !!this.orbitController?.active };
@@ -9956,23 +9956,53 @@ export class StyleManager {
   }
 
   /**
-   * Toggles the orbit controller around the current POI target. Shows a toast
-   * if no target position has been set (user must fly to a POI first).
+   * Decide em volta de quê a tecla O orbita, em ordem: o POI ativo; o
+   * município selecionado (por clique no mapa ou pela busca), no centro da
+   * divisa; senão o ponto para onde a câmera olha agora.
+   * @returns {{target: {lat:number, lon:number, height?:number}, bbox: number[]|null}|null}
+   */
+  _resolveOrbitTarget() {
+    if (this._currentPoi && this._currentTarget) {
+      return { target: this._currentTarget, bbox: null };
+    }
+    const selecionado = getMunicipioSelecionado();
+    if (selecionado?.ibge != null) {
+      const focus = this._municipioBboxes?.get(String(selecionado.ibge));
+      if (focus && Number.isFinite(focus.lat) && Number.isFinite(focus.lon)) {
+        return { target: { lat: focus.lat, lon: focus.lon, height: 0 }, bbox: focus.bbox || null };
+      }
+    }
+    const view = this.viewer.getCameraView?.();
+    const lat = Number(view?.targetLat);
+    const lon = Number(view?.targetLon);
+    if (Number.isFinite(lat) && Number.isFinite(lon)) {
+      return { target: { lat, lon, height: 0 }, bbox: null };
+    }
+    return this._currentTarget ? { target: this._currentTarget, bbox: null } : null;
+  }
+
+  /**
+   * Liga/desliga a órbita em volta do alvo de `_resolveOrbitTarget`.
    * @returns {void}
    */
   _toggleOrbit() {
-    if (!this._currentTarget) {
-      this._showToast('Fly to a POI first');
+    if (this.orbitController.active) {
+      this._stopOrbit();
       return;
     }
+    const resolved = this._resolveOrbitTarget();
+    if (!resolved) {
+      this._showToast('Nada para orbitar aqui');
+      return;
+    }
+    const { target, bbox } = resolved;
 
-    // Sem POI (município, cidade inteira, busca): órbita na distância e
-    // inclinação atuais da câmera ao alvo.
-    let radius = this._currentPoi?.alt || 0;
-    let pitch = this._currentPoi?.pitch || 0;
+    // Sem POI (município, local atual): órbita na distância e inclinação
+    // atuais da câmera ao alvo.
+    let radius = this._currentPoi && target === this._currentTarget ? this._currentPoi.alt || 0 : 0;
+    let pitch = this._currentPoi && target === this._currentTarget ? this._currentPoi.pitch || 0 : 0;
     if (!radius || !pitch) {
       const view = this.viewer.getCameraView?.();
-      const target = this._currentTarget;
       if (view && Number.isFinite(view.alt)) {
         const R = 6_371_008.8;
         const toRad = Math.PI / 180;
@@ -9985,7 +10015,17 @@ export class StyleManager {
       }
       pitch ||= Math.max(-80, Math.min(-15, Number(view?.pitch) || -30));
     }
-    const isActive = this.orbitController.toggle(this._currentTarget, {
+    // Município clicado na vista estadual: a distância atual da câmera seria
+    // de centenas de km. Limita a ~1,5× a diagonal da divisa.
+    if (bbox) {
+      const [w, s, e, n] = bbox;
+      const mPerDegLat = 111_320;
+      const dy = (n - s) * mPerDegLat;
+      const dx = (e - w) * mPerDegLat * Math.cos(((s + n) / 2) * Math.PI / 180);
+      const maxRadius = Math.max(3000, 1.5 * Math.hypot(dx, dy));
+      radius = Math.min(radius || maxRadius, maxRadius);
+    }
+    const isActive = this.orbitController.toggle(target, {
       radius: radius || 500,
       pitch: pitch || -30,
     });
