@@ -114,10 +114,10 @@ async function passoLogin(form, aviso) {
     titulo: 'Acesso restrito',
     botao: 'Entrar',
     campos: [
-      { label: 'Matrícula ou e-mail', attrs: { name: 'username', autocomplete: 'username', inputMode: 'text' } },
+      { label: 'Matrícula, CPF ou e-mail', attrs: { name: 'username', autocomplete: 'username', inputMode: 'text' } },
       { label: 'Senha', attrs: { type: 'password', name: 'password', autocomplete: 'current-password' } },
     ],
-    validar: ([login, senha]) => (!login.trim() || !senha ? 'Informe matrícula (ou e-mail) e senha.' : null),
+    validar: ([login, senha]) => (!login.trim() || !senha ? 'Informe matrícula, CPF (ou e-mail) e senha.' : null),
     enviar: async ([login, senha]) => {
       const { data, error } = await getAuth().signInWithPassword(credenciais(login, senha));
       if (error) {
@@ -137,7 +137,7 @@ function pedirRecuperacao(form, voltar) {
     titulo: 'Recuperar senha',
     botao: 'Trocar senha',
     campos: [
-      { label: 'Matrícula ou e-mail', attrs: { name: 'username', autocomplete: 'username' } },
+      { label: 'Matrícula, CPF ou e-mail', attrs: { name: 'username', autocomplete: 'username' } },
       { label: 'CPF', attrs: { name: 'cpf', inputMode: 'numeric', autocomplete: 'off', maxLength: 14, placeholder: '000.000.000-00' } },
       { label: `Nova senha (mín. ${SENHA_MIN})`, attrs: { type: 'password', autocomplete: 'new-password' } },
       { label: 'Repita a senha', attrs: { type: 'password', autocomplete: 'new-password' } },

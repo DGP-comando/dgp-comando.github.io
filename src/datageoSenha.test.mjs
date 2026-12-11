@@ -5,7 +5,7 @@ import { recuperarSenha, validaRecuperacao } from './datageoSenha.js';
 const CPF = '529.982.247-25';
 
 test('validaRecuperacao: cada regra barra com mensagem própria', () => {
-  assert.equal(validaRecuperacao(['', CPF, 'senhaboa1', 'senhaboa1']), 'Informe a matrícula ou o e-mail.');
+  assert.equal(validaRecuperacao(['', CPF, 'senhaboa1', 'senhaboa1']), 'Informe a matrícula, o CPF ou o e-mail.');
   assert.equal(validaRecuperacao(['12345', '111.111.111-11', 'senhaboa1', 'senhaboa1']), 'CPF inválido.');
   assert.match(validaRecuperacao(['12345', CPF, 'curta', 'curta']), /pelo menos 8/);
   assert.equal(validaRecuperacao(['12345', CPF, 'senhaboa1', 'senhaboa2']), 'As senhas não conferem.');

@@ -8,8 +8,14 @@
 // matricula: email sintetico <matricula>@sisater.local e senha com prefixo
 // (o Supabase exige >= 6 caracteres e ha matriculas de 3-4 digitos). Quem
 // digita um e-mail entra com a senha crua (usuarios do c2).
+//
+// Tecnicos e responsaveis das entidades da Rede Paranaense de ATER entram pelo
+// CPF (rededeaterparana.github.io/acesso, 2026-12-11): email sintetico
+// <cpf>@rede-ater.local e senha crua. Nenhuma matricula tem 11 digitos, e o
+// CPF so vale com digito verificador correto.
 
 import { AuthClient } from '@supabase/auth-js';
+import { cpfValido, soDigitos } from './termoLgpd.js';
 
 // `import.meta.env` so existe sob Vite; no node:test e undefined.
 export const SUPABASE_URL = (
@@ -22,6 +28,7 @@ export const ANON_KEY =
 
 // Mesmos valores do script de importacao.
 const EMAIL_DOMINIO = 'sisater.local';
+const EMAIL_DOMINIO_REDE = 'rede-ater.local';
 const SENHA_PREFIXO = 'dgp:';
 export const SENHA_MIN = 8;
 
@@ -40,10 +47,20 @@ export function getAuth() {
 
 const isSisater = (email) => String(email ?? '').endsWith(`@${EMAIL_DOMINIO}`);
 
-/** Login digitado (matricula ou e-mail) -> credenciais do Supabase. */
+/** Login digitado com CPF valido (com ou sem mascara) -> e-mail da Rede; senao null. */
+export function emailCpfRede(login) {
+  const l = String(login ?? '').trim();
+  if (l.includes('@') || !/^[\d.\-\s]+$/.test(l)) return null;
+  const d = soDigitos(l);
+  return d.length === 11 && cpfValido(d) ? `${d}@${EMAIL_DOMINIO_REDE}` : null;
+}
+
+/** Login digitado (matricula, CPF da Rede ou e-mail) -> credenciais do Supabase. */
 export function credenciais(login, senha) {
   const l = String(login).trim();
   if (l.includes('@')) return { email: l.toLowerCase(), password: senha };
+  const rede = emailCpfRede(l);
+  if (rede) return { email: rede, password: senha };
   return { email: `${l}@${EMAIL_DOMINIO}`, password: SENHA_PREFIXO + senha };
 }
 
