@@ -86,6 +86,12 @@ test('IDR: regional sem gerente cadastrado mostra só a regional; acha o gerente
   assert.equal(contato(idr).Telefone, '(42) 2222-2222');
 });
 
+test('IDR: nome do gerente em maiúsculas (RH) sai em formato de nome próprio', () => {
+  const ger = { regionais: { Curitiba: { nome: 'JULIANO DE LIMA SOUZA' } } };
+  const [idr] = linhasCabecalho({ ind: { regionais: ['Curitiba'] }, gerentes: ger });
+  assert.equal(idr.chefe.nome, 'Juliano de Lima Souza');
+});
+
 test('sem dado nenhum, nenhuma linha', () => {
   assert.deepEqual(linhasCabecalho(), []);
   assert.deepEqual(linhasCabecalho({ ind: { regionais: ['A', 'B'] } }), []);

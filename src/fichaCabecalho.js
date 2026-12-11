@@ -11,6 +11,7 @@
 
 import { gerenteDaRegional } from './data/gerentesIdr.js';
 import { escritorioRegionalIdr } from './data/chefiasOrgaos.js';
+import { nomeProprio } from './data/queimadasInpe.js';
 
 /** Pares [rótulo, valor] sem os vazios. */
 const pares = (lista) => lista.filter(([, v]) => v != null && String(v).trim() !== '');
@@ -23,7 +24,8 @@ function linhaIdr(ind, gerentes, unidades) {
   return {
     rotulo: 'Regional IDR', valor: regional,
     chefe: ger?.nome ? {
-      nome: ger.nome, cargo: 'Gerente regional (chefe do escritório regional)',
+      // A relação do RH vem em maiúsculas: "FLAVIA LEAO ALMEIDA SILVA" -> "Flavia Leao Almeida Silva".
+      nome: nomeProprio(ger.nome), cargo: 'Gerente regional (chefe do escritório regional)',
       escritorio: esc?.nome ?? `Escritório Regional de ${regional}`,
       contato: pares([['Endereço', esc?.endereco], ['Telefone', esc?.telefone], ['E-mail', esc?.email]]),
       fonte: `RH do IDR${ger.referencia ? ` (${ger.referencia})` : ''}${esc ? ' · IDR, Endereços e Contatos' : ''}`,
