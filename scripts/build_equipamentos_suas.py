@@ -16,8 +16,9 @@ Pontos sem coordenada ou fora do retângulo do PR são descartados e contados.
 import json
 import sys
 import urllib.parse
-import urllib.request
 from pathlib import Path
+
+from fontes import get_json_sagi, rodar
 
 API = 'https://aplicacoes.mds.gov.br/sagi/servicos/equipamentos'
 OUT = Path(__file__).resolve().parent.parent / 'public' / 'data' / 'equipamentos-suas-pr.geojson'
@@ -40,9 +41,7 @@ def fetch(tipo):
     q = urllib.parse.urlencode({
         'q': '*:*', 'fq': ['uf:PR', f'tipo_equipamento:"{tipo}"'], 'rows': 5000, 'wt': 'json',
     }, doseq=True)
-    req = urllib.request.Request(f'{API}?{q}', headers={'User-Agent': 'datageo-command/1.0 (build script)'})
-    with urllib.request.urlopen(req, timeout=120) as r:
-        return json.load(r)['response']['docs']
+    return get_json_sagi(f'{API}?{q}', timeout=120)['response']['docs']
 
 
 def coords(d):
@@ -124,4 +123,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    rodar(main, OUT, 'SAGI/MDS')

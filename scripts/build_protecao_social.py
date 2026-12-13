@@ -17,8 +17,9 @@ A API traz o código IBGE com 6 dígitos; o de 7 vem de municipios-pr.geojson.
 import json
 import sys
 import urllib.parse
-import urllib.request
 from pathlib import Path
+
+from fontes import get_json_sagi, rodar
 
 API = 'https://aplicacoes.mds.gov.br/sagi/servicos/misocial'
 ROOT = Path(__file__).resolve().parent.parent
@@ -54,9 +55,7 @@ GRUPOS = {
 
 def get(params):
     q = urllib.parse.urlencode({'q': '*:*', 'wt': 'json', **params}, doseq=True)
-    req = urllib.request.Request(f'{API}?{q}', headers={'User-Agent': 'datageo-command/1.0 (build script)'})
-    with urllib.request.urlopen(req, timeout=180) as r:
-        return json.load(r)
+    return get_json_sagi(f'{API}?{q}', timeout=180)
 
 
 def periodo(grupo, campo):
@@ -121,4 +120,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    rodar(main, OUT, 'SAGI/MDS')

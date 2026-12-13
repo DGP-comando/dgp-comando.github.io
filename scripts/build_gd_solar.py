@@ -26,6 +26,7 @@ import json
 import os
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections import defaultdict
@@ -35,6 +36,7 @@ from pathlib import Path
 import pandas as pd
 
 from build_cnpj_agro import girassol
+from fontes import FonteIndisponivel, rodar
 
 ENERGY = os.environ.get('ENERGY')
 URL_ANEEL = ('https://dadosabertos.aneel.gov.br/dataset/5e0fafd2-21b9-4d5b-b622-40438d40aba2/resource/'
@@ -111,7 +113,10 @@ def carregar_aneel() -> pd.DataFrame:
         return pd.read_parquet(Path(ENERGY) / 'data' / 'raw' / 'aneel' / 'aneel_gd_pr.parquet')
     with tempfile.TemporaryDirectory() as tmp:
         arq = Path(tmp) / 'gd.parquet'
-        baixar(URL_ANEEL, arq)
+        try:
+            baixar(URL_ANEEL, arq)
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:  # portal fora do ar
+            raise FonteIndisponivel(f'portal de dados abertos da ANEEL: {exc}') from exc
         print(f'ANEEL: {arq.stat().st_size / 1e6:.0f} MB baixados')
         return pd.read_parquet(arq, filters=[('SigUF', '==', 'PR')])
 
@@ -264,4 +269,4 @@ def _testes() -> None:
 
 if __name__ == '__main__':
     _testes()
-    main()
+    rodar(main, OUT, 'ANEEL')
