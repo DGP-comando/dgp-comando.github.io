@@ -115,6 +115,10 @@ def carregar_aneel() -> pd.DataFrame:
         arq = Path(tmp) / 'gd.parquet'
         try:
             baixar(URL_ANEEL, arq)
+        except urllib.error.HTTPError as exc:
+            if exc.code < 500:  # 4xx: recurso mudou de endereço, não é queda
+                raise
+            raise FonteIndisponivel(f'portal de dados abertos da ANEEL: {exc}') from exc
         except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:  # portal fora do ar
             raise FonteIndisponivel(f'portal de dados abertos da ANEEL: {exc}') from exc
         print(f'ANEEL: {arq.stat().st_size / 1e6:.0f} MB baixados')

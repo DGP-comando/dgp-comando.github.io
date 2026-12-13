@@ -34,6 +34,10 @@ def get_json_sagi(url, timeout=120):
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             final, tipo, corpo = r.geturl(), r.headers.get('Content-Type', ''), r.read()
+    except urllib.error.HTTPError as e:
+        if e.code < 500:  # 4xx: a API respondeu e recusou (endpoint ou parâmetro mudou)
+            raise
+        raise FonteIndisponivel(f'SAGI respondeu {e.code}: {e.reason}') from e
     except (urllib.error.URLError, TimeoutError) as e:
         raise FonteIndisponivel(f'sem resposta do SAGI: {e}') from e
     if '/sagi/' not in final or 'html' in tipo.lower():
