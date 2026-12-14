@@ -6,6 +6,28 @@
 
 ---
 
+## Sessão 2026-12-14 (tarde): ficha como painel de BI e resumos das camadas
+
+- Largura ajustável (`src/fichaLargura.js`): arrastar a borda esquerda, setas
+  na alça (Home/End nos extremos, duplo clique volta ao padrão) e atalhos
+  Compacta/Ampla/Painel; fica no localStorage. Com 600 px ou mais o corpo
+  vira grade (`@container`), com as seções de cada grupo lado a lado.
+  "Abrir tudo"/"Fechar tudo" no topo.
+- Resumos de camadas públicas que não tinham seção (`scripts/build_resumos_camadas.py`
+  -> `public/data/resumos-camadas-pr.json`, 93 KB): armazenagem (CONAB),
+  pivôs (ANA), agroclima (umidade SMAP + chuva prevista 3 meses), energia
+  (GD solar total e rural, usinas por fonte, subestações), torres de celular,
+  reforma agrária e povos tradicionais, SUAS. Junção espacial (shapely) quando
+  o arquivo não tem IBGE. Município, regional e estado.
+- Pegadinha: `conectividade-sem-cobertura.geojson` tem 1.125 polígonos todos
+  com CodIbge de Tapejara e só cobre Tapejara (piloto): ficou de fora.
+- Regional e estado passaram a mostrar população, nascimentos/óbitos e
+  vítimas do SINESP somados (`somarPopulacao`; sem taxa por 100 mil).
+- Não entrou (dado pessoal ou sobreposição): URs dos programas (sobrepõem as
+  URs do GETEC), Manejo, detalhes das agroindústrias e dos convênios SEAB.
+
+---
+
 ## Sessão 2026-12-14: prefeitos e câmaras (TSE) e série de 10 anos do VBP
 
 - Ficha do estado e da regional: seção "Prefeitos por partido" (de

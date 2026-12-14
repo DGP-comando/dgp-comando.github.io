@@ -53,6 +53,7 @@ import { getIpardes } from './data/ipardes.js';
 import { IPARDES_SECTIONS } from './datageoFichaIpardes.js';
 import { getCamaras, prefeitosPorPartido } from './data/politicaMunicipal.js';
 import { getVbpSerie } from './data/vbpSerie.js';
+import { getResumosCamadas, somarPopulacao } from './data/resumosCamadas.js';
 import { ligarLargura } from './fichaLargura.js';
 
 const esc = (t) =>
@@ -912,6 +913,109 @@ const SECTIONS = {
     );
   },
 
+  /** Armazenagem (CONAB/SICARM): unidades e capacidade estática. */
+  armazenagem({ camadas }) {
+    const a = camadas?.blocos.arm;
+    if (!a?.n) return null;
+    const porKm2 = camadas.areaKm2 > 0 ? a.t / camadas.areaKm2 : null;
+    return section('Armazenagem · CONAB',
+      `<div>Armazéns: <b>${fmtN(a.n)}</b> · capacidade <b>${a.t >= 1e6 ? `${fmtN(a.t / 1e6, 1)} mi t` : `${fmtN(a.t / 1000, 1)} mil t`}</b></div>` +
+      `<div class="fx-sub">cooperativas <b>${fmtN(a.coop ?? 0)}</b> · oficiais <b>${fmtN(a.pub ?? 0)}</b> · privados <b>${fmtN(a.n - (a.coop ?? 0) - (a.pub ?? 0))}</b>` +
+      `${porKm2 !== null ? ` · <b>${fmtN(porKm2, 0)} t/km²</b> do território` : ''}</div>` +
+      `<div class="fx-dim">${esc(camadas.fontes.arm)} · armazém de pessoa física só na contagem</div>`);
+  },
+
+  /** Irrigação por pivô central (ANA): área e regularização. */
+  irrigacao({ camadas }) {
+    const v = camadas?.blocos.piv;
+    if (!v?.n) return null;
+    return section('Irrigação por pivô · ANA',
+      `<div>Pivôs centrais: <b>${fmtN(v.n)}</b> · <b>${fmtN(v.ha)} ha</b> irrigados</div>` +
+      `<div class="fx-sub">com outorga vinculada: <b>${fmtN(v.out ?? 0)}</b> <span class="fx-dim">(${fmtPct(v.out ?? 0, v.n)})</span></div>` +
+      `<div class="fx-dim">${esc(camadas.fontes.piv)}</div>`);
+  },
+
+  /** Umidade do solo agora e chuva prevista para os próximos meses. */
+  agroclima({ camadas }) {
+    if (!camadas?.umidade && !camadas?.chuva) return null;
+    const rows = [];
+    const u = camadas.umidade;
+    if (u) {
+      const seco = u.pctl < 30;
+      rows.push(`<div>Umidade do solo (raiz): percentil <b class="${seco ? 'fx-down' : ''}">${fmtN(u.pctl, 0)}</b> ` +
+        `<span class="fx-dim">(0 = mais seco, 100 = mais úmido)</span> · ${seco ? 'abaixo do normal' : u.pctl > 70 ? 'acima do normal' : 'perto do normal'}</div>`);
+      rows.push(`<div class="fx-sub">área em seca (percentil &lt; 30): <b>${fmtN(u.pctSeco, 0)}%</b> · ${esc(camadas.umidadeData ?? '')}</div>`);
+    }
+    const c = camadas.chuva;
+    if (c) {
+      const up = c.anom >= 0;
+      const meses = camadas.chuvaMeses.map((m) => `${m.slice(5)}/${m.slice(2, 4)}`).join(', ');
+      rows.push(`<div>Chuva prevista (${esc(meses)}): <b class="${up ? 'fx-up' : 'fx-down'}">${up ? '+' : ''}${fmtN(c.anom, 0)}%</b> em relação à normal</div>`);
+    }
+    rows.push(`<div class="fx-dim">${esc(camadas.fontes.umi ?? '')} · ${esc(camadas.fontes.chuva ?? '')}</div>`);
+    return section('Agroclima · umidade e previsão', rows.join(''));
+  },
+
+  /** Geração de energia: GD solar (total e rural), usinas e subestações. */
+  energia({ camadas }) {
+    const b = camadas?.blocos ?? {};
+    if (!b.gd?.n && !b.usi?.n) return null;
+    const rows = [];
+    if (b.gd?.n) {
+      rows.push(`<div>GD solar: <b>${fmtN(b.gd.n)}</b> sistemas · <b>${fmtN(b.gd.kw / 1000, 1)} MW</b></div>`);
+      rows.push(`<div class="fx-sub">rurais: <b>${fmtN(b.gd.nR ?? 0)}</b> sistemas · <b>${fmtN((b.gd.kwR ?? 0) / 1000, 1)} MW</b> ` +
+        `<span class="fx-dim">(${fmtPct(b.gd.kwR ?? 0, b.gd.kw)} da potência)</span></div>`);
+    }
+    if (b.usi?.n) {
+      const NOMES = { uhe: 'Hidrelétricas', pch: 'PCH', cgh: 'CGH', ute: 'Térmicas', eol: 'Eólicas', aerogerador: 'Aerogeradores', ufv: 'Fotovoltaicas' };
+      const linhas = Object.entries(b.usi).filter(([k, v]) => k.startsWith('kw_') && v > 0)
+        .sort((x, y) => y[1] - x[1])
+        .map(([k, v]) => ({ label: NOMES[k.slice(3)] ?? k.slice(3), curto: NOMES[k.slice(3)] ?? k.slice(3), color: '#fbbf24', n: Math.round(v / 1000) }));
+      rows.push(`<div class="fx-sub" style="margin-top:6px">Usinas: <b>${fmtN(b.usi.n)}</b>${b.sub?.n ? ` · subestações <b>${fmtN(b.sub.n)}</b>` : ''} · potência por fonte (MW)</div>`);
+      rows.push(barrasClasse(linhas));
+    }
+    rows.push(`<div class="fx-dim">${esc(camadas.fontes.gd ?? '')} · usinas: ${esc(camadas.fontes.usi ?? '')}, pelo ponto da usina</div>`);
+    return section('Energia · geração', rows.join(''));
+  },
+
+  /** Torres de celular por tecnologia. */
+  conectividade({ camadas }) {
+    const t = camadas?.blocos.tor;
+    if (!t?.n) return null;
+    const por100 = camadas.areaKm2 > 0 ? (t.n / camadas.areaKm2) * 100 : null;
+    return section('Conectividade · torres',
+      `<div>Torres de celular: <b>${fmtN(t.n)}</b>${por100 !== null ? ` · <b>${fmtN(por100, 1)}</b> por 100 km²` : ''}</div>` +
+      `<div class="fx-sub">com 4G <b>${fmtN(t.g4 ?? 0)}</b> <span class="fx-dim">(${fmtPct(t.g4 ?? 0, t.n)})</span> · com 5G <b>${fmtN(t.g5 ?? 0)}</b></div>` +
+      `<div class="fx-dim">${esc(camadas.fontes.tor ?? '')}</div>`);
+  },
+
+  /** Reforma agrária e povos e comunidades tradicionais (público prioritário da ATER). */
+  comunidades({ camadas }) {
+    const b = camadas?.blocos ?? {};
+    const rows = [];
+    if (b.ass?.n) rows.push(`<div>Assentamentos: <b>${fmtN(b.ass.n)}</b> · <b>${fmtN(b.ass.fam)}</b> famílias · <b>${fmtN(b.ass.ha)} ha</b></div>`);
+    const outros = [
+      b.qui?.n ? `territórios quilombolas <b>${fmtN(b.qui.n)}</b>` : '',
+      b.fax?.n ? `faxinais <b>${fmtN(b.fax.n)}</b>` : '',
+      b.ti?.n ? `terras indígenas <b>${fmtN(b.ti.n)}</b> (${fmtN(b.ti.ha)} ha no recorte)` : '',
+    ].filter(Boolean);
+    if (outros.length) rows.push(`<div class="fx-sub">${outros.join(' · ')}</div>`);
+    if (!rows.length) return null;
+    const fontes = ['ass', 'qui', 'fax', 'ti'].filter((k) => b[k]?.n).map((k) => camadas.fontes[k]).filter(Boolean);
+    rows.push(`<div class="fx-dim">${fontes.map(esc).join(' · ')}</div>`);
+    return section('Reforma agrária e povos tradicionais', rows.join(''));
+  },
+
+  /** Equipamentos da assistência social (SUAS). */
+  suas({ camadas }) {
+    const s = camadas?.blocos.suas;
+    if (!s) return null;
+    const NOMES = { cras: 'CRAS', creas: 'CREAS', cadunico: 'Postos do CadÚnico', pop: 'Centros POP', cozinha: 'Cozinhas comunitárias', banco: 'Bancos de alimentos', restaurante: 'Restaurantes populares' };
+    const partes = Object.entries(s).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${esc(NOMES[k] ?? k)} <b>${fmtN(n)}</b>`);
+    return section('Assistência social · SUAS',
+      `<div>${partes.join(' · ')}</div><div class="fx-dim">${esc(camadas.fontes.suas ?? '')}</div>`);
+  },
+
   /** Prefeitos por partido (regional e estado), de municipios-info.json. */
   prefeitosPartido({ prefeitos }) {
     if (!prefeitos) return null;
@@ -1433,7 +1537,7 @@ export async function openFicha({ ibge, nome, info }) {
   // arquivos estaticos: em paralelo com o Supabase, e sem poder derrubar a
   // ficha (nenhum deles lanca).
   await renderSecoes(panel, seq, async () => {
-    const [ficha, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe, posVbp, ipd, camara, vbpSerie] = await Promise.all([
+    const [ficha, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe, posVbp, ipd, camara, vbpSerie, camadas] = await Promise.all([
       fetchMunicipioFicha(ibge, nome),
       getClimaMunicipio(ibge),
       getCarMunicipio(ibge),
@@ -1459,8 +1563,9 @@ export async function openFicha({ ibge, nome, info }) {
       getIpardes([ibge]),
       getCamaras([ibge]),
       getVbpSerie([ibge]),
+      getResumosCamadas([ibge]),
     ]);
-    return { vbpSerie, camara, ipd, posVbp, ficha, info, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
+    return { camadas, vbpSerie, camara, ipd, posVbp, ficha, info, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
   });
 }
 
@@ -1511,7 +1616,7 @@ async function infoAgregada(ibges) {
   const vbp = { anoA, anoB, valA, valB, deltaPct: delta(valA, valB) };
   const ha = areaKm2 * 100;
   const vbpHa = ha > 0 ? { anoA, anoB, valA: valA / ha, valB: valB / ha, deltaPct: vbp.deltaPct } : null;
-  return { vbp, vbpHa, areaKm2 };
+  return { vbp, vbpHa, areaKm2, ...somarPopulacao(ibges.map((c) => m[c]).filter(Boolean)) };
 }
 
 /**
@@ -1533,7 +1638,7 @@ export async function openFichaRegiao({ nome, meta, ibges }) {
   panel.querySelector('.fx-meta').textContent = meta;
   mostrarResumo(panel, []);
   await renderSecoes(panel, seq, async () => {
-    const [ind, car, info, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe, ipd, camara, infoMun, vbpSerie] = await Promise.all([
+    const [ind, car, info, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe, ipd, camara, infoMun, vbpSerie, camadas] = await Promise.all([
       getIndicadores(ibges),
       getCarAgregado(ibges),
       infoAgregada(ibges),
@@ -1557,9 +1662,10 @@ export async function openFichaRegiao({ nome, meta, ibges }) {
       getCamaras(ibges),
       loadMunicipiosInfo(),
       getVbpSerie(ibges),
+      getResumosCamadas(ibges),
     ]);
     const prefeitos = prefeitosPorPartido(infoMun?.municipios, ibges);
-    return { vbpSerie, prefeitos, camara, ipd, ficha: {}, info, car, ind, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
+    return { camadas, vbpSerie, prefeitos, camara, ipd, ficha: {}, info, car, ind, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
   });
 }
 

@@ -13,7 +13,7 @@
 export const GRUPOS = Object.freeze([
   {
     id: 'producao', titulo: 'Produção agropecuária',
-    secoes: ['economia', 'ipardesAgro', 'fundiaria', 'moduloFiscal', 'caf', 'exploracoesPecuarias', 'susaf', 'coletoresEsporos'],
+    secoes: ['economia', 'ipardesAgro', 'fundiaria', 'moduloFiscal', 'caf', 'exploracoesPecuarias', 'susaf', 'armazenagem', 'coletoresEsporos'],
   },
   {
     id: 'desenvolvimento', titulo: 'Economia e desenvolvimento',
@@ -25,11 +25,12 @@ export const GRUPOS = Object.freeze([
   },
   {
     id: 'agua', titulo: 'Água',
-    secoes: ['outorgas', 'hidro', 'vigiagua', 'ipardesSaneamento', 'hidrografia', 'fontesProtegidas'],
+    secoes: ['outorgas', 'irrigacao', 'hidro', 'vigiagua', 'ipardesSaneamento', 'hidrografia', 'fontesProtegidas'],
   },
-  { id: 'clima', titulo: 'Clima e relevo', secoes: ['clima', 'climaHistorico', 'relevo'] },
+  { id: 'clima', titulo: 'Clima e relevo', secoes: ['agroclima', 'clima', 'climaHistorico', 'relevo'] },
   { id: 'idr', titulo: 'IDR e assistência técnica', secoes: ['territorio', 'getec', 'ursGetec', 'extensionistas'] },
-  { id: 'social', titulo: 'População e indicadores sociais', secoes: ['demografia', 'ipardesProjecao', 'ipardesIdhm', 'ipardesSaude', 'ipardesEducacao', 'protecaoSocial', 'seguranca'] },
+  { id: 'social', titulo: 'População e indicadores sociais', secoes: ['demografia', 'ipardesProjecao', 'ipardesIdhm', 'ipardesSaude', 'ipardesEducacao', 'protecaoSocial', 'suas', 'comunidades', 'seguranca'] },
+  { id: 'infra', titulo: 'Energia e conectividade', secoes: ['energia', 'conectividade'] },
   { id: 'politica', titulo: 'Prefeituras e Câmaras de Vereadores', secoes: ['prefeitosPartido', 'camara'] },
   { id: 'noticias', titulo: 'Noticiário', secoes: ['noticias'] },
 ]);
