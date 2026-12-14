@@ -159,7 +159,7 @@ export function secaoCafAgregadoExterno(c) {
   const chaves = Object.keys(c.caf ?? {}).sort();
   const ativas = c.caf?.[chaves.at(-1)];
   rows.push(`<div>Famílias com CAF ativa: <b>${pm(ativas)}</b> <span class="fx-dim">(${ref})</span>` +
-    (c.vencer ? ` · <span class="fx-warn">${pm(c.vencer)} vencem em 6 meses</span>` : '') + '</div>');
+    (c.vencer?.v ? ` · <span class="fx-warn">${pm(c.vencer)} vencem em 6 meses</span>` : '') + '</div>');
   const extra = [c.vencidas?.v ? `<span class="fx-warn">${pm(c.vencidas)} ativas com validade vencida</span>` : '',
     c.inativas?.v ? `${pm(c.inativas)} inativas no cadastro (fora das contagens)` : ''].filter(Boolean);
   if (extra.length) rows.push(`<div class="fx-sub">${extra.join(' · ')}</div>`);
@@ -175,20 +175,20 @@ export function secaoCafAgregadoExterno(c) {
     if (lista.length > VISIVEIS) {
       rows.push(`<details><summary class="fx-dim" style="cursor:pointer">mais ${n(lista.length - VISIVEIS)} produtos</summary>${lista.slice(VISIVEIS).map(barra).join('')}</details>`);
     }
-    if (c.com_producao) rows.push(`<div class="fx-dim">${pm(c.com_producao)} famílias com produção declarada. Uma família conta em cada produto que declara.</div>`);
+    if (c.com_producao?.v) rows.push(`<div class="fx-dim">${pm(c.com_producao)} famílias com produção declarada. Uma família conta em cada produto que declara.</div>`);
   }
   const mo = c.mo ?? {};
-  const moTxt = [mo.familiar ? `familiar <b>${pm(mo.familiar)}</b> pessoas` : '', mo.contratada ? `contratada <b>${pm(mo.contratada)}</b>` : '',
-    mo.com_contratada ? `${pm(mo.com_contratada)} famílias contratam` : ''].filter(Boolean);
+  const moTxt = [mo.familiar?.v ? `familiar <b>${pm(mo.familiar)}</b> pessoas` : '', mo.contratada?.v ? `contratada <b>${pm(mo.contratada)}</b>` : '',
+    mo.com_contratada?.v ? `${pm(mo.com_contratada)} famílias contratam` : ''].filter(Boolean);
   if (moTxt.length) rows.push(`${sub('Mão de obra')}<div>${moTxt.join(' · ')}</div>`);
-  if (c.pronaf) rows.push(`<div class="fx-sub" style="margin-top:8px">Pronaf: ${['A', 'B', 'V'].filter((k) => c.pronaf[k]).map((k) => `${k} <b>${pm(c.pronaf[k])}</b>`).join(' · ')}</div>`);
+  if (c.pronaf) rows.push(`<div class="fx-sub" style="margin-top:8px">Pronaf: ${['A', 'B', 'V'].filter((k) => c.pronaf[k]?.v !== 0 && c.pronaf[k]).map((k) => `${k} <b>${pm(c.pronaf[k])}</b>`).join(' · ')}</div>`);
   const rot = { assentados: 'assentados', quilombolas: 'quilombolas', indigenas: 'em terra indígena', pncf: 'PNCF', tradicionais: 'povos tradicionais',
     pescadores: 'pescadores', extrativistas: 'extrativistas', aquicultores: 'aquicultores', silvicultores: 'silvicultores' };
   const pub = [c.publico, c.atividade].flatMap((g) => Object.entries(g ?? {})).filter(([, o]) => o.v !== 0).map(([k, o]) => `${pm(o)} ${rot[k] ?? esc(k)}`);
   if (pub.length) rows.push(`<div class="fx-sub">Público prioritário: ${pub.join(' · ')}</div>`);
   const perfil = [['mulheres', 'mulheres declarantes'], ['jovens', 'jovens 16-29 anos'], ['membros', 'membros das famílias'],
     ['escol_baixa', 'declarantes até o 5º ano ou sem escolaridade'], ['nao_prop', 'não proprietários'], ['aposent', 'com aposentadoria/pensão'],
-    ['bolsa', 'com Bolsa Família'], ['idr', 'CAFs emitidas pelo IDR']].filter(([k]) => c[k]).map(([k, t]) => `${pm(c[k])} ${t}`);
+    ['bolsa', 'com Bolsa Família'], ['idr', 'CAFs emitidas pelo IDR']].filter(([k]) => c[k] && c[k].v !== 0).map(([k, t]) => `${pm(c[k])} ${t}`);
   if (perfil.length) rows.push(`<div class="fx-sub">${perfil.join(' · ')}</div>`);
   if (c.pj) {
     const tipos = Object.entries(c.pj.tipos).filter(([, o]) => o.v !== 0).map(([t, o]) => `${pm(o)} ${esc(t.toLowerCase())}`);

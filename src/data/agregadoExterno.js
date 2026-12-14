@@ -53,7 +53,10 @@ function grupo(ms, pequenos, k) {
   return Object.fromEntries(chaves.map((c) => [c, piso([...ms.map((m) => m[k]?.[c]), ...pequenos.map(() => undefined)])]));
 }
 
-/** Produtos: nº de famílias por produto (piso); produto ausente num município conta como 0 a 2. */
+/**
+ * Produtos: nº de famílias por produto (piso). Produto ausente num município conta 0: a cópia
+ * omite o produto pequeno e também o retido por complemento (pode ser grande), então é só piso.
+ */
 function produtos(ms, pequenos) {
   const nomes = [...new Set(ms.flatMap((m) => (m.produtos ?? []).map((p) => p.p)))];
   return nomes.map((p) => {
