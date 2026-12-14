@@ -30,6 +30,7 @@ export const GRUPOS = Object.freeze([
   { id: 'clima', titulo: 'Clima e relevo', secoes: ['clima', 'climaHistorico', 'relevo'] },
   { id: 'idr', titulo: 'IDR e assistência técnica', secoes: ['territorio', 'getec', 'ursGetec', 'extensionistas'] },
   { id: 'social', titulo: 'População e indicadores sociais', secoes: ['demografia', 'ipardesProjecao', 'ipardesIdhm', 'ipardesSaude', 'ipardesEducacao', 'protecaoSocial', 'seguranca'] },
+  { id: 'politica', titulo: 'Prefeituras e Câmaras de Vereadores', secoes: ['prefeitosPartido', 'camara'] },
   { id: 'noticias', titulo: 'Noticiário', secoes: ['noticias'] },
 ]);
 

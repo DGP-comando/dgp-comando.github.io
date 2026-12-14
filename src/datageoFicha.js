@@ -51,6 +51,7 @@ import { aberto, agruparSecoes, secaoRecolhivel } from './fichaGrupos.js';
 import { registrar } from './data/acessoLog.js';
 import { getIpardes } from './data/ipardes.js';
 import { IPARDES_SECTIONS } from './datageoFichaIpardes.js';
+import { getCamaras, prefeitosPorPartido } from './data/politicaMunicipal.js';
 
 const esc = (t) =>
   String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -890,6 +891,39 @@ const SECTIONS = {
     );
   },
 
+  /** Prefeitos por partido (regional e estado), de municipios-info.json. */
+  prefeitosPartido({ prefeitos }) {
+    if (!prefeitos) return null;
+    const linhas = prefeitos.porPartido.map(([partido, n]) => ({ label: partido, curto: partido, color: '#22d3ee', n }));
+    const falta = prefeitos.semDado ? ` · ${fmtN(prefeitos.semDado)} sem dado` : '';
+    return section('Prefeitos por partido · TSE',
+      `<div>Prefeitos eleitos: <b>${fmtN(prefeitos.total)}</b> em <b>${fmtN(prefeitos.porPartido.length)}</b> partidos${falta}</div>` +
+      barrasClasse(linhas) +
+      '<div class="fx-dim">TSE, eleições municipais de 2024 (mandato 2025-2028), 1º e 2º turnos</div>');
+  },
+
+  /**
+   * Câmara de Vereadores. Município: bancada por partido e a lista dos eleitos
+   * com partido e votos. Regional e estado: só a bancada somada.
+   */
+  camara({ camara }) {
+    if (!camara) return null;
+    const bancada = camara.porPartido.map(([p, n]) => `${esc(p)} <b>${fmtN(n)}</b>`).join(' · ');
+    const rows = [];
+    if (camara.vereadores) {
+      rows.push(`<div>Vereadores: <b>${fmtN(camara.total)}</b>${camara.vagas && camara.vagas !== camara.total ? ` de ${fmtN(camara.vagas)} cadeiras` : ''}</div>`);
+      rows.push(`<div class="fx-sub">${bancada}</div>`);
+      rows.push('<div class="fx-ver-lista">' + camara.vereadores.map((v) =>
+        `<div class="fx-ver-row"><span class="fx-ver-nome" title="${esc(v.nome)}">${esc(v.nome)}</span>` +
+        `<span class="fx-ver-par">${esc(v.partido)}</span><span class="fx-ver-vot">${fmtN(v.votos)} votos</span></div>`).join('') + '</div>');
+    } else {
+      rows.push(`<div>Vereadores eleitos: <b>${fmtN(camara.total)}</b> em <b>${fmtN(camara.municipios)}</b> câmaras</div>`);
+      rows.push(`<div class="fx-sub">${bancada}</div>`);
+    }
+    rows.push(`<div class="fx-dim">${esc(camara.fonte)}. ${esc(camara.nota)}</div>`);
+    return section('Câmara de Vereadores · TSE', rows.join(''));
+  },
+
   noticias({ ficha }) {
     const list = Array.isArray(ficha.noticias) ? ficha.noticias : [];
     if (!list.length) return null;
@@ -1032,6 +1066,11 @@ function injectStyles() {
     #datageo-ficha .fx-bar-val { flex: 0 0 26px; text-align: right; color: #94a3b8; }
     #datageo-ficha .fx-bar-label-wide { flex: 0 0 118px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #datageo-ficha .fx-bar-val-wide { flex: 0 0 74px; white-space: nowrap; }
+    #datageo-ficha .fx-ver-lista { margin-top: 6px; }
+    #datageo-ficha .fx-ver-row { display: flex; gap: 6px; padding: 2px 0; border-bottom: 1px solid rgba(148,163,184,0.08); }
+    #datageo-ficha .fx-ver-nome { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #datageo-ficha .fx-ver-par { flex: 0 0 84px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #datageo-ficha .fx-ver-vot { flex: 0 0 74px; text-align: right; color: #94a3b8; white-space: nowrap; }
     #datageo-ficha .fx-irtc { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; flex-wrap: wrap; }
     #datageo-ficha .fx-irtc-score { font-size: 26px; font-weight: 700; }
     #datageo-ficha .fx-irtc-nivel { font-size: 12px; letter-spacing: 0.15em; }
@@ -1305,7 +1344,7 @@ export async function openFicha({ ibge, nome, info }) {
   // arquivos estaticos: em paralelo com o Supabase, e sem poder derrubar a
   // ficha (nenhum deles lanca).
   await renderSecoes(panel, seq, async () => {
-    const [ficha, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe, posVbp, ipd] = await Promise.all([
+    const [ficha, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe, posVbp, ipd, camara] = await Promise.all([
       fetchMunicipioFicha(ibge, nome),
       getClimaMunicipio(ibge),
       getCarMunicipio(ibge),
@@ -1329,8 +1368,9 @@ export async function openFicha({ ibge, nome, info }) {
       getQueimadasInpe([ibge]),
       getPosicaoVbp(ibge),
       getIpardes([ibge]),
+      getCamaras([ibge]),
     ]);
-    return { ipd, posVbp, ficha, info, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
+    return { camara, ipd, posVbp, ficha, info, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
   });
 }
 
@@ -1403,7 +1443,7 @@ export async function openFichaRegiao({ nome, meta, ibges }) {
   panel.querySelector('.fx-meta').textContent = meta;
   mostrarResumo(panel, []);
   await renderSecoes(panel, seq, async () => {
-    const [ind, car, info, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe, ipd] = await Promise.all([
+    const [ind, car, info, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe, ipd, camara, infoMun] = await Promise.all([
       getIndicadores(ibges),
       getCarAgregado(ibges),
       infoAgregada(ibges),
@@ -1424,8 +1464,11 @@ export async function openFichaRegiao({ nome, meta, ibges }) {
       getVigiagua(ibges),
       getQueimadasInpe(ibges),
       getIpardes(ibges),
+      getCamaras(ibges),
+      loadMunicipiosInfo(),
     ]);
-    return { ipd, ficha: {}, info, car, ind, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
+    const prefeitos = prefeitosPorPartido(infoMun?.municipios, ibges);
+    return { prefeitos, camara, ipd, ficha: {}, info, car, ind, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
   });
 }
 
