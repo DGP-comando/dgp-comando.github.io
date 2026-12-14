@@ -6,7 +6,9 @@
 // produtor desligado do programa. Bucket privado: sem sessão o loader devolve
 // null e a linha some.
 
-import { dgFetchData } from './datageoClient.js';
+import { dgFetchData, dgJsonResumo } from './datageoClient.js';
+import { semPrivado } from './acessoExterno.js';
+import { somaSup, temSuprimida } from './resumosExternos.js';
 
 export const UR_ARQUIVOS = Object.freeze([
   ['Grãos', '/privado/urs-graos-pr.geojson'],
@@ -68,9 +70,40 @@ export function resumoUrsGetec(fc, ibges) {
   return { total, comPonto, projetos: Object.entries(projetos).sort((a, b) => b[1] - a[1]) };
 }
 
+/**
+ * Mesmo resumo a partir da cópia do externo (externo/getec-urs-municipios.json
+ * no bucket): só contagem por projeto, sem total publicado (ele somaria aos
+ * projetos e recuperaria a célula suprimida). Total = soma dos projetos
+ * visíveis; `parcial` avisa que há projeto com 1 ou 2 URs fora da soma.
+ */
+export function resumoUrsGetecAgregado(d, ibges) {
+  if (!d?.municipios) return null;
+  const projetos = {};
+  const vals = [];
+  for (const c of ibges ?? []) {
+    for (const [proj, n] of Object.entries(d.municipios[String(c)]?.projetos ?? {})) {
+      vals.push(n);
+      if (n !== null) projetos[proj] = (projetos[proj] ?? 0) + n;
+    }
+  }
+  return { total: somaSup(vals), projetos: Object.entries(projetos).sort((a, b) => b[1] - a[1]), parcial: temSuprimida(vals) };
+}
+
 let pGetec = null;
-/** Resumo das URs do GETEC (bucket privado); null sem sessão liberada. Nunca lança. */
+let pGetecExterno = null;
+/**
+ * Resumo das URs do GETEC. Interno: conta a camada de pontos (privado).
+ * Externo: a cópia agregada, só na ficha municipal. Nunca lança; null sem dado.
+ */
 export function getUrsGetec(ibges) {
+  if (semPrivado()) {
+    if ((ibges ?? []).length !== 1) return Promise.resolve(null);
+    pGetecExterno ??= dgJsonResumo('/privado/getec-urs-pr.geojson', 'getec-urs-municipios.json').then((d) => {
+      if (!d) pGetecExterno = null;
+      return d;
+    });
+    return pGetecExterno.then((d) => resumoUrsGetecAgregado(d, ibges));
+  }
   pGetec ??= json('/privado/getec-urs-pr.geojson').then((d) => {
     if (!d) pGetec = null;
     return d;

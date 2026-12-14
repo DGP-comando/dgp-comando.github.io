@@ -10,18 +10,23 @@
 // getIndicadores soma qualquer conjunto de municípios: um só (ficha
 // municipal) ou uma regional inteira (ficha regional).
 
-import { dgFetchData } from './datageoClient.js';
+import { dgJsonResumo } from './datageoClient.js';
+import { semPrivado } from './acessoExterno.js';
+import { somaSup } from './resumosExternos.js';
 
 const URL = '/privado/indicadores-municipios.json';
-const CAMPOS = ['agro_total', 'agro_idr', 'km_total', 'km_rural', 'km_conv'];
+// Externo: cópia com supressão, em externo/ no bucket (build_resumos_externos.mjs).
+const URL_EXTERNO = 'indicadores-municipios.json';
+// agro_sif só na cópia do externo (parte aberta, sem o total: build_resumos_externos.mjs).
+const CAMPOS = ['agro_total', 'agro_sif', 'agro_idr', 'km_total', 'km_rural', 'km_conv'];
 
 let _promessa = null;
 
 export function loadIndicadores() {
-  _promessa ??= dgFetchData(URL)
-    .then((resp) => {
-      if (!resp.ok) throw new Error(`${URL}: HTTP ${resp.status}`);
-      return resp.json();
+  _promessa ??= dgJsonResumo(URL, URL_EXTERNO)
+    .then((d) => {
+      if (!d) throw new Error(`${URL}: indisponível`);
+      return d;
     })
     .catch((err) => {
       _promessa = null; // falha não fica em cache
@@ -47,10 +52,17 @@ export async function getIndicadores(ibges) {
 export function somarIndicadores(dados, ibges) {
   const itens = ibges.map((c) => dados?.municipios?.[String(c)]).filter(Boolean);
   if (!itens.length) return null;
-  const soma = Object.fromEntries(CAMPOS.map((k) => [k, itens.reduce((a, it) => a + (Number(it[k]) || 0), 0)]));
+  const soma = Object.fromEntries(CAMPOS.filter((k) => itens.some((it) => k in it)).map((k) => [k, somaSup(itens.map((it) => it[k]))]));
   const distintos = (k) => [...new Set(itens.flatMap((it) => it[k] ?? []).filter(Boolean))];
+  // Externo: agroindústrias (base restrita) só na ficha municipal; km de estrada segue na regional.
+  if (semPrivado() && itens.length > 1) {
+    delete soma.agro_total;
+    delete soma.agro_sif;
+    delete soma.agro_idr;
+  }
   return {
     ...soma,
+    ...(itens.length === 1 && itens[0].quase ? { quase: itens[0].quase } : {}),
     n: itens.length,
     associacoes: distintos('associacoes').map((sigla) => ({ sigla, nome: dados.associacoes?.[sigla] ?? '' })),
     regionais: distintos('regional'),

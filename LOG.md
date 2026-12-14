@@ -6,6 +6,36 @@
 
 ---
 
+## Sessão 2026-12-13: resumos das bases restritas para o usuário externo
+
+Pedido (handoff da sessão "Planeje Posts 2027 Além Paraná", confirmado pelo
+Avner): o externo vê tudo que não for dado pessoal, inclusive os resumos
+agregados das bases restritas; registros individuais seguem privados.
+
+- **Primeira versão reprovada na auditoria** (Opus, modo audit). Nenhum nome
+  vazava, mas 2.350 das 3.535 células suprimidas do CAF voltavam por subtração:
+  regional menos os municípios, e categorias de um bloco (escolaridade, posse,
+  faixas, grupos) somando ao total de famílias. Também passavam valores de 1 ou
+  2 famílias: hectares por posse com n=0, renda de 2024 com base 2024 pequena e
+  mão de obra contratada sobre 1 ou 2 famílias. Lição: supressão de célula sem
+  supressão complementar não protege, e a cópia montada com `{...m}` vaza
+  qualquer campo novo.
+- **Decisões do Avner**: o externo só vê a ficha municipal, sem os blocos que
+  somam ao total; camadas seguem escondidas; a cópia vai para o bucket
+  (`externo/`, migration 060), não para o site público.
+- **Como ficou**: `src/data/resumosExternos.js` com lista explícita de campos,
+  cada estatística suprimida na sua base (ativas, ativas de 2024, famílias com
+  área, painel, com_contratada). ADAPAR só por atividade, GETEC só por projeto,
+  sem total. `dgJsonResumo`: o interno lê o completo e o externo lê a cópia,
+  sem cruzar (a falha do interno não cai na cópia, que mostraria "0" onde é
+  "<3"). Na ficha, null quer dizer "<3"; nunca `?? 0` em contagem.
+- **Pendências**: aplicar a migration 060 em produção, subir `externo/` com
+  `upload_privado.py`, fazer deploy e testar com um login externo de verdade.
+  Atualizar o termo LGPD do externo (`src/data/termoLgpd.js`), que ainda diz
+  que ele acessa só dado público.
+
+---
+
 ## Sessão 2026-12-06: focos de calor do INPE e fichas recolhíveis
 
 Pedido: integrar o Programa Queimadas do INPE como camada no grupo Ambiente,

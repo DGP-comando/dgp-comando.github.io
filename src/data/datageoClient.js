@@ -22,6 +22,9 @@ import { registrar } from './acessoLog.js';
 import { semPrivado } from './acessoExterno.js';
 
 const PRIVADO = '/privado/';
+// Única pasta do bucket que o externo lê (migration 060 do c2-parana): os
+// resumos com supressão de célula pequena (scripts/build_resumos_externos.mjs).
+const EXTERNO = 'externo/';
 const _privadosLogados = new Set(); // log de acesso: um evento por arquivo por sessão
 
 /**
@@ -32,8 +35,8 @@ const _privadosLogados = new Set(); // log de acesso: um evento por arquivo por 
 export async function dgFetchData(url) {
   if (!url.startsWith(PRIVADO)) return fetch(url);
   const nome = url.slice(PRIVADO.length);
-  // Usuário externo: o bucket nega (migration 051); nem tenta.
-  if (semPrivado()) return new Response(null, { status: 403, statusText: 'Forbidden' });
+  // Usuário externo: o bucket nega tudo fora de externo/ (migrations 051 e 060); nem tenta.
+  if (semPrivado() && !nome.startsWith(EXTERNO)) return new Response(null, { status: 403, statusText: 'Forbidden' });
   if (!_privadosLogados.has(nome) && registrar('dado_privado', nome)) _privadosLogados.add(nome);
   return fetch(`${SUPABASE_URL}/storage/v1/object/authenticated/datageo-privado/${nome}`, {
     headers: await authHeaders(),
@@ -60,6 +63,21 @@ export async function dgJsonPrivadoOuPublico(privado, publico, { sessao = temSes
   const resp = await fetch(publico);
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   return { data: await resp.json(), privado: false };
+}
+
+/**
+ * Resumo de base restrita para a ficha MUNICIPAL. Interno lê `privado` (o
+ * arquivo completo); externo lê `/privado/externo/<externo>` (cópia
+ * suprimida). Sem cruzar: falha do interno não cai na cópia do externo (ela
+ * mostraria "0" onde é "<3"). Falha ou sem sessão: null.
+ */
+export async function dgJsonResumo(privado, externo) {
+  try {
+    const resp = await dgFetchData(semPrivado() ? `${PRIVADO}${EXTERNO}${externo}` : privado);
+    return resp.ok ? await resp.json() : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

@@ -17,7 +17,9 @@
 // as camadas não carregam. Estilos e tooltips: src/data/defesaAgropecuariaEstilos.js.
 
 import { periodo } from '../../data/cafFamilias.js';
-import { dgFetchData } from '../../data/datageoClient.js';
+import { dgFetchData, dgJsonResumo } from '../../data/datageoClient.js';
+import { semPrivado } from '../../data/acessoExterno.js';
+import { somaSup, temSuprimida } from '../../data/resumosExternos.js';
 import {
   ADAPAR_CONTORNO, ADAPAR_LABEL_DIST, ATIVIDADES_CORES, AGROTOXICOS_LEGENDA, ANIMAIS_LEGENDA, CONSOLIDACAO_LEGENDA, EXPLORACOES_CORES,
   FERTILIZANTES_LEGENDA, INDUSTRIAS_LEGENDA, UNIDADES_LEGENDA, VETERINARIOS_LEGENDA, agrotoxicoEstilo, agrotoxicoTooltip, animaisVivosEstilo, animaisVivosTooltip,
@@ -33,25 +35,28 @@ export const DEFESA_AGROPECUARIA = 'Defesa Agropecuária';
 
 let resumoP = null; // adapar-exploracoes-municipios.json
 
-/** Soma o resumo por município (build) nos IBGEs: {total, g, a, ...metadados}; null sem dado. */
+/**
+ * Soma o resumo por município (build) nos IBGEs: {total, g, a, parcial, ...metadados}; null sem dado.
+ * A cópia do externo não traz os grupos DAP/CAF (`grupos: []`; eles somam ao mesmo total) e
+ * vem com célula 1-2 em null: o total sai das atividades visíveis e `parcial` avisa que é piso.
+ */
 export function resumoExploracoes(d, ibges) {
   if (!d) return null;
-  const g = d.grupos.map(() => 0);
-  const a = d.atividades.map(() => 0);
-  for (const c of ibges ?? []) {
-    const m = d.municipios?.[String(c)];
-    m?.g.forEach((n, i) => { g[i] += n; });
-    m?.a.forEach((n, i) => { a[i] += n; });
-  }
+  const ms = (ibges ?? []).map((c) => d.municipios?.[String(c)]).filter(Boolean);
+  const g = d.grupos.map((_, i) => somaSup(ms.map((m) => m.g?.[i])));
+  const a = d.atividades.map((_, i) => somaSup(ms.map((m) => m.a?.[i])));
+  const base = g.length ? g : a;
   const { referencia, fonte_atividade: fonteAtividade, grupos, atividades } = d;
-  return { total: g.reduce((x, y) => x + y, 0), g, a, referencia, fonteAtividade, grupos, atividades };
+  return { total: somaSup(base), parcial: temSuprimida(base), g, a, referencia, fonteAtividade, grupos, atividades };
 }
 
-/** Propriedades com exploração pecuária dos municípios (ficha); null sem sessão liberada. */
+/**
+ * Propriedades com exploração pecuária dos municípios (ficha). O externo lê a
+ * cópia suprimida (externo/ no bucket) e só na ficha municipal.
+ */
 export function getExploracoesMunicipios(ibges) {
-  resumoP ??= dgFetchData('/privado/adapar-exploracoes-municipios.json')
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null)
+  if (semPrivado() && (ibges ?? []).length !== 1) return Promise.resolve(null);
+  resumoP ??= dgJsonResumo('/privado/adapar-exploracoes-municipios.json', 'adapar-exploracoes-municipios.json')
     .then((d) => {
       if (!d) resumoP = null;
       return d;

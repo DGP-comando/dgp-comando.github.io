@@ -10,7 +10,9 @@
 //   caf-pj.json          CAF jurídicas, sócios (nr_caf PF) e resumo por município
 //                        (scripts/build_caf_pj.py)
 
-import { dgFetchData } from './datageoClient.js';
+import { dgFetchData, dgJsonResumo } from './datageoClient.js';
+import { semPrivado } from './acessoExterno.js';
+import { somaSup, temSuprimida } from './resumosExternos.js';
 
 /** Cor de cada grupo de produto principal, na ordem de `grupos` do build. */
 export const CAF_CORES = Object.freeze([
@@ -48,21 +50,39 @@ function cacheado(url) {
   };
 }
 
-export const loadCafMunicipios = cacheado('/privado/caf-municipios.json');
+/**
+ * Resumo com duas versões: a completa no privado (interno) e a cópia com
+ * supressão de célula pequena em externo/ no bucket (externo, só ficha
+ * municipal; scripts/build_resumos_externos.mjs). Falha devolve null.
+ */
+function cacheadoExterno(privado, externo) {
+  let p = null;
+  return () => {
+    p ??= dgJsonResumo(privado, externo)
+      .then((d) => {
+        if (!d) p = null;
+        return d;
+      });
+    return p;
+  };
+}
+
+export const loadCafMunicipios = cacheadoExterno('/privado/caf-municipios.json', 'caf-municipios.json');
 export const loadCafPontos = cacheado('/privado/caf-pontos.json');
 export const loadCafPj = cacheado('/privado/caf-pj.json');
+/** Só o resumo de PJ por município (ficha); o externo lê a cópia sem a lista de PJ. */
+export const loadCafPjResumo = cacheadoExterno('/privado/caf-pj.json', 'caf-pj-municipios.json');
 
 /** Soma o resumo de PJ dos municípios (PJ com sede ali por tipo e famílias sócias). null sem dado. */
 export function resumoPj(pj, ibges) {
   const itens = (ibges ?? []).map((c) => pj?.municipios?.[String(c)]).filter(Boolean);
   if (!pj || !(ibges ?? []).length) return null;
-  const tipos = Object.fromEntries((pj.tipos ?? []).map((t) => [t, 0]));
-  let associadas = 0;
-  for (const it of itens) {
-    for (const [t, n] of Object.entries(it.pj ?? {})) tipos[t] = (tipos[t] ?? 0) + n;
-    associadas += it.associadas ?? 0;
-  }
-  return { tipos, total: Object.values(tipos).reduce((a, b) => a + b, 0), associadas };
+  // Cópia do externo: célula 1-2 vem null (somaSup soma o visível; tudo null fica null).
+  const tipos = Object.fromEntries((pj.tipos ?? []).map((t) => [t, somaSup(itens.map((it) => it.pj?.[t]))]));
+  const associadas = somaSup(itens.map((it) => it.associadas));
+  const vals = Object.values(tipos);
+  return { tipos, total: somaSup(vals), parcial: temSuprimida(vals), associadas,
+    ...(itens.length === 1 && itens[0].quase ? { quase: itens[0].quase } : {}) };
 }
 
 /** nr_caf PF -> PJs de que a família é sócia. */
@@ -99,7 +119,9 @@ export function recorteCaf(dados, ibges) {
 
 /** Agregado + metadados (referência, IPCA, grupos) para a ficha; null sem dado. */
 export async function getCaf(ibges) {
-  const [dados, pj] = await Promise.all([loadCafMunicipios(), loadCafPj()]);
+  // Externo: CAF só na ficha municipal (regional menos municípios recuperava célula suprimida).
+  if (semPrivado() && (ibges ?? []).length !== 1) return null;
+  const [dados, pj] = await Promise.all([loadCafMunicipios(), loadCafPjResumo()]);
   const r = recorteCaf(dados, ibges);
   if (!r) return null;
   const { referencia, anterior, ipca, vence_dias: venceDias, grupos } = dados;

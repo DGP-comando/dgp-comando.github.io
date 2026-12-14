@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CAMADAS_PRIVADAS, definirExterno, ehExterno } from './acessoExterno.js';
-import { dgFetchData, dgJsonPrivadoOuPublico } from './datageoClient.js';
+import { dgFetchData, dgJsonPrivadoOuPublico, dgJsonResumo } from './datageoClient.js';
 import { LAYERS } from '../maplibre/layers/index.js';
 
 test('toda camada privada da lista existe no registro de camadas', () => {
@@ -63,4 +63,85 @@ test('dgJsonPrivadoOuPublico: interno lê o privado; externo, sem sessão ou fal
     definirExterno(false);
     globalThis.fetch = real;
   }
+});
+
+test('externo: só /privado/externo/ passa; o resto do bucket segue 403 sem requisição', async () => {
+  const chamadas = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url) => { chamadas.push(String(url)); return new Response('{}'); };
+  try {
+    definirExterno(true);
+    assert.equal((await dgFetchData('/privado/caf-municipios.json')).status, 403);
+    assert.equal((await dgFetchData('/privado/externoX/a.json')).status, 403);
+    assert.equal(chamadas.length, 0);
+    await dgFetchData('/privado/externo/caf-municipios.json');
+    assert.equal(chamadas.length, 1);
+    assert.match(chamadas[0], /datageo-privado\/externo\/caf-municipios\.json$/);
+  } finally {
+    definirExterno(false);
+    globalThis.fetch = real;
+  }
+});
+
+test('dgJsonResumo: interno lê o completo; externo, a cópia; falha não cruza', async () => {
+  const real = globalThis.fetch;
+  const chamadas = [];
+  let ok = true;
+  globalThis.fetch = async (url) => { chamadas.push(String(url)); return ok ? new Response('{"v":1}') : new Response(null, { status: 500 }); };
+  try {
+    assert.deepEqual(await dgJsonResumo('/privado/x.json', 'x-ext.json'), { v: 1 });
+    assert.match(chamadas.at(-1), /datageo-privado\/x\.json$/);
+    definirExterno(true);
+    assert.deepEqual(await dgJsonResumo('/privado/x.json', 'x-ext.json'), { v: 1 });
+    assert.match(chamadas.at(-1), /datageo-privado\/externo\/x-ext\.json$/);
+    definirExterno(false);
+    ok = false;
+    const n = chamadas.length;
+    assert.equal(await dgJsonResumo('/privado/x.json', 'x-ext.json'), null);
+    assert.equal(chamadas.length, n + 1); // interno com falha: null, sem cair na cópia do externo
+  } finally {
+    definirExterno(false);
+    globalThis.fetch = real;
+  }
+});
+
+test('externo: resumos restritos só na ficha municipal; a regional vem sem eles', async () => {
+  const real = globalThis.fetch;
+  const chamadas = [];
+  globalThis.fetch = async (url) => {
+    chamadas.push(String(url));
+    return new Response(JSON.stringify({ municipios: { 1: { agro_sif: 7, agro_idr: null, km_total: 10, km_rural: 5, km_conv: 1,
+      associacoes: [], regional: 'R', adesao: 'municipal', estabelecimentos: null, a: [5, null], projetos: { Leite: 3, Café: null } },
+      2: { agro_sif: 4, agro_idr: null, km_total: 1, km_rural: 1, km_conv: 0, associacoes: [], regional: 'R' } },
+    grupos: [], atividades: ['x', 'y'], associacoes: {} }));
+  };
+  try {
+    definirExterno(true);
+    const [{ getIndicadores }, { getSusaf }, { getExploracoesMunicipios }, { getUrsGetec }, { getCaf }] = await Promise.all([
+      import('./indicadoresMunicipais.js'), import('./susaf.js'), import('../maplibre/layers/defesaAgropecuaria.js'),
+      import('./programasIdr.js'), import('./cafFamilias.js')]);
+    const ind = await getIndicadores([1]);
+    assert.deepEqual([ind.agro_sif, ind.agro_idr, 'agro_total' in ind], [7, null, false]);
+    const reg = await getIndicadores([1, 2]);
+    assert.equal('agro_sif' in reg || 'agro_idr' in reg || 'agro_total' in reg, false);
+    assert.equal(reg.km_total, 11);
+    assert.equal((await getSusaf([1])).estabelecimentos, null);
+    assert.equal(await getSusaf([1, 2]), null);
+    const adp = await getExploracoesMunicipios([1]);
+    assert.deepEqual([adp.a, adp.total, adp.parcial], [[5, null], 6, true]);
+    assert.equal(await getExploracoesMunicipios([1, 2]), null);
+    assert.deepEqual(await getUrsGetec([1]), { total: 4, projetos: [['Leite', 3]], parcial: true });
+    assert.equal(await getUrsGetec([1, 2]), null);
+    assert.equal(await getCaf([1, 2]), null);
+    assert.deepEqual(chamadas.filter((u) => !/datageo-privado\/externo\//.test(u)), []);
+  } finally {
+    definirExterno(false);
+    globalThis.fetch = real;
+  }
+});
+
+test('CAF PJ na ficha: tipo suprimido fica null; total marca parcial', async () => {
+  const { resumoPj } = await import('./cafFamilias.js');
+  const pj = { tipos: ['A', 'B'], municipios: { 1: { pj: { A: null, B: 4 }, associadas: null } } };
+  assert.deepEqual(resumoPj(pj, [1]), { tipos: { A: null, B: 4 }, total: 5, parcial: true, associadas: null });
 });

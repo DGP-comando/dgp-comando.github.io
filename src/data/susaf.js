@@ -6,16 +6,19 @@
 //
 // Buscado no máximo uma vez, na primeira ficha aberta.
 
-import { dgFetchData } from './datageoClient.js';
+import { dgJsonResumo } from './datageoClient.js';
+import { semPrivado } from './acessoExterno.js';
 
 const URL = '/privado/susaf-pr.json';
+// Externo: cópia sem contatos e com supressão, em externo/ no bucket (build_resumos_externos.mjs).
+const URL_EXTERNO = 'susaf-pr.json';
 let _promessa = null;
 
 function loadSusaf() {
-  _promessa ??= dgFetchData(URL)
-    .then((resp) => {
-      if (!resp.ok) throw new Error(`${URL}: HTTP ${resp.status}`);
-      return resp.json();
+  _promessa ??= dgJsonResumo(URL, URL_EXTERNO)
+    .then((d) => {
+      if (!d) throw new Error(`${URL}: indisponível`);
+      return d;
     })
     .catch((err) => {
       _promessa = null; // falha não fica em cache
@@ -35,7 +38,7 @@ export function resumirSusaf(dados, ibges) {
   if (cods.length === 1) {
     const m = dados.municipios[cods[0]];
     return { ...base, n: 1, adesao: m?.adesao ?? null, estabelecimentos: m?.estabelecimentos ?? null,
-      suspenso: Boolean(m?.suspenso), sim: m?.sim ?? null };
+      suspenso: Boolean(m?.suspenso), sim: m?.sim ?? null, semMapa: Boolean(m?.sem_mapa) };
   }
   const itens = cods.map((c) => dados.municipios[c]).filter(Boolean);
   return {
@@ -43,12 +46,13 @@ export function resumirSusaf(dados, ibges) {
     n: cods.length,
     aderiram: itens.length,
     viaConsorcio: itens.filter((m) => m.adesao === 'consorcio').length,
-    estabelecimentos: itens.reduce((a, m) => a + (m.estabelecimentos ?? 0), 0),
+    estabelecimentos: itens.reduce((a, m) => a + (m.estabelecimentos ?? 0), 0), // só interno: o externo não vê a regional
   };
 }
 
 /** Para a ficha: nunca lança (a ficha segue sem a seção). */
 export async function getSusaf(ibges) {
+  if (semPrivado() && (ibges ?? []).length !== 1) return null; // externo: só ficha municipal
   try {
     return resumirSusaf(await loadSusaf(), ibges);
   } catch (err) {

@@ -28,6 +28,7 @@ import { getGetec } from './data/getecAcomp.js';
 import { mesAno } from './data/cadunicoRural.js';
 import { getExtensionistas } from './data/servidoresIdr.js';
 import { getSusaf } from './data/susaf.js';
+import { semPrivado } from './data/acessoExterno.js';
 import { gerenteDaRegional, getGerentes } from './data/gerentesIdr.js';
 import { linhasCabecalho } from './fichaCabecalho.js';
 import { getChefiasOrgaos, getUnidadesIdr } from './data/chefiasOrgaos.js';
@@ -85,10 +86,12 @@ function section(title, bodyHtml) {
 
 // --- builders (um por secao; retornar null omite) --------------------------
 
-const fmtN = (v, casas = 0) => Number(v).toLocaleString('pt-BR', {
+// Célula suprimida da cópia do externo (contagem 1-2, resumosExternos.js) chega como null.
+const SUPRIMIDA = '<3';
+const fmtN = (v, casas = 0) => (v === null && semPrivado() ? SUPRIMIDA : Number(v).toLocaleString('pt-BR', {
   minimumFractionDigits: casas, maximumFractionDigits: casas,
-});
-const fmtPct = (parte, total) => (total > 0 ? `${fmtN((parte / total) * 100, 1)}%` : '—');
+}));
+const fmtPct = (parte, total) => (parte !== null && total > 0 ? `${fmtN((parte / total) * 100, 1)}%` : '—');
 
 /** Barras por classe ([{label, curto, color, n}]) das seções do IAT. */
 function barrasClasse(linhas) {
@@ -139,7 +142,10 @@ const SECTIONS = {
   territorio({ ind, gerentes }) {
     if (!ind) return null;
     const rows = [
-      `<div>Agroindústrias: <b>${fmtN(ind.agro_total)}</b> · IDR <b>${fmtN(ind.agro_idr)}</b> ` +
+      // Sem agro_* = ficha regional do externo (base restrita só na municipal).
+      // Cópia do externo: parte aberta (SIGSIF/OSM) e IDR separados, sem total (total - aberta daria o IDR exato).
+      ind.agro_sif !== undefined ? `<div>Agroindústrias: SIGSIF/OSM <b>${fmtN(ind.agro_sif)}</b> · cadastro IDR <b>${fmtN(ind.agro_idr)}</b></div>`
+      : ind.agro_total === undefined ? '' : `<div>Agroindústrias: <b>${fmtN(ind.agro_total)}</b> · IDR <b>${fmtN(ind.agro_idr)}</b> ` +
         `<span class="fx-dim">(${fmtPct(ind.agro_idr, ind.agro_total)} no cadastro IDR)</span></div>`,
       `<div>Estradas: <b>${fmtN(ind.km_total)} km</b> · rurais <b>${fmtN(ind.km_rural)} km</b> ` +
         `<span class="fx-dim">(${fmtPct(ind.km_rural, ind.km_total)})</span></div>`,
@@ -218,7 +224,7 @@ const SECTIONS = {
     if (!sus.adesao) return section('SUSAF-PR', `<div>Não aderiu ao SUSAF-PR</div>${rodape}`);
     const via = sus.adesao === 'consorcio' ? 'via consórcio intermunicipal (consórcio não detalhado)' : 'com SIM próprio';
     const rows = [`<div>Aderiu <b>${via}</b>${sus.suspenso ? ' · <b>suspenso</b>' : ''}</div>`];
-    rows.push(sus.estabelecimentos === null
+    rows.push((sus.semMapa || (sus.estabelecimentos === null && !semPrivado()))
       ? '<div class="fx-dim">Consta na lista de SIMs, mas sem cor no mapa da ADAPAR (conferir)</div>'
       : `<div>Estabelecimentos indicados: <b>${fmtN(sus.estabelecimentos)}</b></div>`);
     if (sus.sim) {
@@ -389,26 +395,29 @@ const SECTIONS = {
   ursGetec({ urs }) {
     if (!urs) return null;
     const titulo = 'Unidades de Referência · GETEC';
-    if (!urs.total) return section(titulo, '<div>Nenhuma UR cadastrada no GETEC</div>');
+    if (urs.total === 0) return section(titulo, '<div>Nenhuma UR cadastrada no GETEC</div>');
     const linhas = urs.projetos.map(([proj, n]) => ({ label: proj, curto: proj.replace(/^Grãos: /, 'Grãos '), color: getecCor(proj), n }));
     return section(titulo,
-      `<div>URs cadastradas: <b>${fmtN(urs.total)}</b> · ${fmtN(urs.comPonto)} com ponto da propriedade</div>` +
+      `<div>URs cadastradas: <b>${urs.parcial && urs.total !== null ? 'pelo menos ' : ''}${fmtN(urs.total)}</b>` +
+      `${urs.comPonto === undefined ? '' : ` · ${fmtN(urs.comPonto)} com ponto da propriedade`}</div>` +
       `<div class="fx-sub">Por projeto</div>${barrasClasse(linhas)}` +
       '<div class="fx-dim">IDR-Paraná · GETEC (SISATER), cadastro do ano · ponto pela família na CAF ou pela ADAPAR; ' +
-      'sem ponto, no centro do município · pontos na camada URs do GETEC</div>');
+      'sem ponto, no centro do município · pontos na camada URs do GETEC</div>' +
+      (urs.parcial ? '<div class="fx-dim">Projetos com 1 ou 2 URs ficam fora da lista e contam como 1 no \"pelo menos\" (supressão de célula pequena).</div>' : ''));
   },
 
   /** Propriedades com exploração pecuária ativa (ADAPAR, bucket privado), por atividade e DAP/CAF. */
   exploracoesPecuarias({ adp }) {
     if (!adp) return null;
     const titulo = 'Exploração pecuária · ADAPAR';
-    if (!adp.total) return section(titulo, '<div>Nenhuma propriedade com exploração pecuária ativa no cadastro</div>');
+    if (adp.total === 0) return section(titulo, '<div>Nenhuma propriedade com exploração pecuária ativa no cadastro</div>');
     const linhas = (rotulos, curtos, cores, ns) => rotulos
       .map((label, i) => ({ label, curto: curtos[i], color: cores[i], n: ns[i] })).filter((l) => l.n > 0);
     return section(titulo,
-      `<div>Propriedades com exploração pecuária ativa: <b>${fmtN(adp.total)}</b></div>` +
+      `<div>Propriedades com exploração pecuária ativa: <b>${adp.parcial && adp.total !== null ? 'pelo menos ' : ''}${fmtN(adp.total)}</b></div>` +
       `<div class="fx-sub">Por atividade</div>${barrasClasse(linhas(adp.atividades, ATIVIDADES_CURTO, ATIVIDADES_CORES, adp.a))}` +
-      `<div class="fx-sub">Por DAP/CAF no cadastro</div>${barrasClasse(linhas(adp.grupos, adp.grupos, EXPLORACOES_CORES, adp.g))}` +
+      (adp.grupos.length ? `<div class="fx-sub">Por DAP/CAF no cadastro</div>${barrasClasse(linhas(adp.grupos, adp.grupos, EXPLORACOES_CORES, adp.g))}` : '') +
+      (adp.parcial ? '<div class="fx-dim">Atividades com 1 ou 2 propriedades ficam fora da lista e contam como 1 no \"pelo menos\" (supressão de célula pequena).</div>' : '') +
       `<div class="fx-dim">ADAPAR · cadastro de ${esc(periodo(adp.referencia))}, propriedades com coordenada; atividade pelos ` +
       `${esc(adp.fonteAtividade)} na mesma coordenada (sem espécie: propriedade nova, coordenada alterada ou só ovinos, ` +
       'caprinos ou equinos, fora desses cadastros); a mesma coordenada com os mesmos produtores conta uma vez · pontos na ' +

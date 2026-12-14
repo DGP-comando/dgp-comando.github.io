@@ -31,7 +31,9 @@ Mapas base sem chave: Satélite (Esri World Imagery), OpenStreetMap raster e vet
 ## Acesso e dados pessoais
 
 - **Login obrigatório** (Supabase Auth). Na primeira entrada o usuário assina o termo LGPD; há recuperação de senha pelo CPF do termo.
-- Bases com dados pessoais (CAF, CadÚnico, Defesa Agropecuária, GETEC e afins) ficam no bucket privado `datageo-privado` e só carregam para usuários autorizados. Usuários externos não veem essas camadas (`src/data/acessoExterno.js`).
+- Regra (Avner, 2026-12-13): **o usuário externo vê tudo que não for dado pessoal, inclusive os resumos agregados das bases restritas; os registros individuais seguem privados.**
+- Registros e camadas de pontos com dado pessoal (CAF, CadÚnico, Defesa Agropecuária, GETEC e afins) ficam no bucket privado `datageo-privado` e só carregam para usuários autorizados. O externo não vê essas camadas (`CAMADAS_PRIVADAS` em `src/data/acessoExterno.js`).
+- Os resumos por município (CAF, CAF PJ, exploração pecuária da ADAPAR, SUSAF, agroindústrias, URs do GETEC) têm uma cópia em `externo/` no bucket, a única pasta que o externo lê (migration 060 do `c2-parana`), e só aparecem para ele na ficha municipal. A cópia tem supressão de célula pequena (contagem 1 ou 2 vira "<3"; mediana e renda só com base de 3 ou mais) e não traz bloco que soma a um total publicado (escolaridade, posse, faixas, grupos, total do GETEC), nem contatos, nem lista de PJ ou famílias. Regras em `src/data/resumosExternos.js`; gerada por `node scripts/build_resumos_externos.mjs` em `data/privado/externo/`. A cópia fica **congelada**: só `upload_privado.py --externo` a regera e sobe, porque comparar duas versões revela a família que entrou ou saiu (Avner, 2026-12-13).
 - Cada acesso fica registrado em `datageo_acesso_log` (só inserção).
 - Detalhes das migrations e Edge Functions ficam no repo `c2-parana`.
 

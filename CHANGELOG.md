@@ -3,6 +3,14 @@
 This changelog records public product changes. For the authoritative description
 of current runtime behavior, see [`docs/CURRENT-STATE.md`](docs/CURRENT-STATE.md).
 
+## [Unreleased] — 2026-12-13 — Resumos das bases restritas para o usuário externo
+
+### Changed
+
+- **Usuário externo** passa a ver, só na ficha municipal, os resumos das bases restritas: CAF (famílias, renda mediana, produtos com 3 ou mais famílias, público prioritário, Pronaf, mão de obra), CAF PJ por tipo, propriedades com exploração pecuária por atividade (ADAPAR), adesão ao SUSAF-PR, agroindústrias e URs do GETEC por projeto. Decisão do Avner (2026-12-13): "No comando, pode aparecer tudo que não for dado pessoal."
+- A cópia do externo mora em `externo/` no bucket `datageo-privado` (migration 060 do `c2-parana`, que só soma essa pasta para o externo). Ela tem supressão de célula pequena ("<3") e, depois de uma auditoria de vazamento, sai sem regional, sem estado e sem blocos que somam a um total publicado, para que nenhuma subtração recupere célula suprimida.
+- Continuam privados: registros individuais, camadas de pontos (`CAMADAS_PRIVADAS`), contatos do SUSAF, lista de CAF PJ com as famílias sócias e a ficha regional dessas bases.
+
 ## [Unreleased] — 2026-11-27 — Conta de serviço no painel de acessos
 
 ### Changed
