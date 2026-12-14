@@ -1429,3 +1429,10 @@ A sessão que criou este repo. Arco completo, do estudo ao produto:
 - Upload `--externo` (6 arquivos, hash igual ao auditado), migration 060 aplicada (c2, `supabase@2 db push --linked`), merge na main com deploy.
 - Teste com conta externa de teste: RLS (externo/ 200, completos bloqueados), site público 404 para a cópia, ficha de Toledo com CAF, ADAPAR, SUSAF, agroindústrias e GETEC.
 - Pendente: revogar a conta `externo.teste@example.com` quando não for mais útil.
+
+## 2026-12-14 · ficha estadual e regional do externo
+
+- Botão "Voltar à visão do Paraná" abre a ficha do estado (servidor: bloco `estado` do build; só com sessão).
+- Externo na regional/estado: pisos somados da cópia municipal auditada (`src/data/agregadoExterno.js`), sem total verdadeiro, mediana ou percentual; campo em `quase` ou grupo suprimido some. Auditoria independente: SAFE.
+- Termo do externo `externo-2026-12-14` ("por município, por região e do estado"), texto aprovado por Avner.
+- Verificado em produção com a conta externa de teste: termo novo e ficha estadual. Regional coberta por testes e auditoria, não aberta no navegador.
