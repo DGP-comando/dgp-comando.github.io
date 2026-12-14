@@ -25,6 +25,24 @@ const TORRES_URL = '/data/conectividade-torres.json';
 // bloqueada pelo relevo) e 'fora' (além do alcance nominal de qualquer site 4G).
 const COBERTURA_URL = '/data/conectividade-sem-4g.geojson';
 const COR_SEM_4G = Object.freeze({ sombra: '#f97316', fora: '#64748b' });
+
+/**
+ * Itens da legenda da mancha: a área DESTACADA é a SEM sinal 4G. A chave
+ * ('sem4g-sombra' / 'sem4g-fora') vai em `k` de cada polígono, então clicar
+ * no item esconde a mancha, como nas classes de torre.
+ */
+export function legendaSem4g(areaKm2) {
+  const km = (v) => (Number(v) > 0 ? ` · ${Math.round(v).toLocaleString('pt-BR')} km²` : '');
+  return [
+    { key: 'sem4g-sombra', label: `SEM 4G: sombra de relevo${km(areaKm2?.sombra)}`, color: COR_SEM_4G.sombra },
+    { key: 'sem4g-fora', label: `SEM 4G: fora do alcance${km(areaKm2?.fora)}`, color: COR_SEM_4G.fora },
+  ];
+}
+
+/** Põe a chave da legenda (`k`) em cada polígono da mancha. */
+export function manchaComChave(gj) {
+  return { ...gj, features: (gj?.features ?? []).map((f) => ({ ...f, properties: { ...f.properties, k: `sem4g-${f.properties?.classe}` } })) };
+}
 const ANEL_PONTOS = 96;
 
 /** Mesmas classes e cores do app (geração mais alta da torre). */
@@ -183,7 +201,6 @@ const conectividade = (() => {
         id: 'dg-conect-cobertura',
         type: 'fill',
         source: 'dg-conect-cobertura',
-        metadata: { 'dg:legenda': false },
         paint: {
           'fill-color': ['match', ['get', 'classe'], 'sombra', COR_SEM_4G.sombra, COR_SEM_4G.fora],
           'fill-opacity': ['match', ['get', 'classe'], 'sombra', 0.3, 0.22],
@@ -230,9 +247,10 @@ const conectividade = (() => {
       const [torres, cobertura] = await Promise.all([torresResp.json(), cobResp.json()]);
       const built = buildTorres(torres);
       props = built.props;
-      legend = built.legend;
+      const temMancha = typeof cobertura.areaKm2 === 'object';
+      legend = temMancha ? [...legendaSem4g(cobertura.areaKm2), ...built.legend] : built.legend;
       ctx.setData('dg-conect-torres', built.fc);
-      ctx.setData('dg-conect-cobertura', cobertura);
+      ctx.setData('dg-conect-cobertura', temMancha ? manchaComChave(cobertura) : cobertura);
       return { count: torres.torres.length, info: conectividadeInfo(typeof cobertura.areaKm2 === 'object' ? cobertura.areaKm2 : Number(cobertura.areaKm2) || null, built.vintage) };
     },
 
@@ -261,7 +279,7 @@ const conectividade = (() => {
     },
 
     rowControls: () => ({ chips: [], legend }),
-    // Só as torres: cobertura e anéis do hover não são classe.
+    // Torres por geração e a mancha sem 4G (sombra x fora); anéis do hover não são classe.
     legendFilter: 'k',
   });
 })();

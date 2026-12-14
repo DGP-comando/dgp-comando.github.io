@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import layers, {
-  aneisFc, buildTorres, circuloGraus, classeDaTorre, conectividadeInfo, conectividadeLegend, radiosFc, radiosTooltip,
+  aneisFc, buildTorres, legendaSem4g, manchaComChave, circuloGraus, classeDaTorre, conectividadeInfo, conectividadeLegend, radiosFc, radiosTooltip,
   stationCount, torreTooltip,
 } from './conectividadeRadios.js';
 import { dotSize, flattenStations, nextLiveIndex } from '../../data/radioPlayer.js';
@@ -37,7 +37,7 @@ test('classe e legenda iguais às do app antigo', () => {
   assert.deepEqual(built.fc.features.map((f) => f.properties.k), built.legend.map((l) => l.key));
   const [conect] = layers;
   assert.equal(conect.legendFilter, 'k');
-  assert.deepEqual(conect.layers.filter((l) => l.metadata?.['dg:legenda'] !== false).map((l) => l.id), ['dg-conect-torres']);
+  assert.deepEqual(conect.layers.filter((l) => l.metadata?.['dg:legenda'] !== false).map((l) => l.id), ['dg-conect-cobertura', 'dg-conect-torres']);
 });
 
 test('buildTorres: uma feição por torre, vizinhas e município', () => {
@@ -142,4 +142,13 @@ test('tooltip das rádios: contagem, emissoras com contato e nota do player', ()
   assert.match(dial, /tt-badge tt-muted">SÓ DIAL</);
   assert.match(dial, /1 emissora ·/);
   assert.equal(layers[1].tooltip({ ibge: '0' }), '');
+});
+
+test('legenda da mancha diz que a área destacada é SEM 4G, com a chave nos polígonos', () => {
+  const l = legendaSem4g({ sombra: 33643.2, fora: 66085 });
+  assert.equal(l.length, 2);
+  assert.match(l[0].label, /^SEM 4G: sombra de relevo/);
+  assert.match(l[1].label, /fora do alcance/);
+  const gj = manchaComChave({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { classe: 'sombra' }, geometry: null }] });
+  assert.equal(gj.features[0].properties.k, l[0].key);
 });
