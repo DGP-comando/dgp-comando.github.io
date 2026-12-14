@@ -53,6 +53,7 @@ import { getIpardes } from './data/ipardes.js';
 import { IPARDES_SECTIONS } from './datageoFichaIpardes.js';
 import { getCamaras, prefeitosPorPartido } from './data/politicaMunicipal.js';
 import { getVbpSerie } from './data/vbpSerie.js';
+import { ligarLargura } from './fichaLargura.js';
 
 const esc = (t) =>
   String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -971,7 +972,8 @@ function injectStyles() {
       top: 90px;
       right: 16px;
       bottom: 110px;
-      width: 360px;
+      width: var(--fx-largura, 360px);
+      max-width: calc(100vw - 32px);
       display: none;
       flex-direction: column;
       background: rgba(3, 10, 18, 0.94);
@@ -1025,7 +1027,42 @@ function injectStyles() {
     #datageo-ficha .fx-watch:hover { border-color: rgba(34, 211, 238, 0.6); }
     #datageo-ficha .fx-watch[aria-pressed="true"] { color: #f59e0b; border-color: rgba(245, 158, 11, 0.55); }
     #datageo-ficha .fx-watch[hidden] { display: none; }
-    #datageo-ficha .fx-body { flex: 1; overflow-y: auto; padding: 4px 14px 12px; font-size: 11px; line-height: 1.55; }
+    #datageo-ficha .fx-body { flex: 1; overflow-y: auto; padding: 4px 14px 12px; font-size: 11px; line-height: 1.55; container-type: inline-size; }
+    /* Alça de largura na borda esquerda (fichaLargura.js). */
+    #datageo-ficha .fx-resize {
+      position: absolute; left: 0; top: 0; bottom: 0; width: 7px; z-index: 5;
+      cursor: ew-resize; touch-action: none; background: transparent; border: 0; padding: 0;
+    }
+    #datageo-ficha .fx-resize::after {
+      content: ''; position: absolute; left: 2px; top: 50%; width: 3px; height: 44px; margin-top: -22px;
+      border-radius: 2px; background: rgba(34, 211, 238, 0.35);
+    }
+    #datageo-ficha .fx-resize:hover::after, #datageo-ficha .fx-resize:focus-visible::after,
+    #datageo-ficha.is-resizing .fx-resize::after { background: #22d3ee; }
+    #datageo-ficha .fx-resize:focus-visible { outline: none; }
+    #datageo-ficha.is-resizing { user-select: none; }
+    #datageo-ficha .fx-ferramentas { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+    #datageo-ficha .fx-larguras { display: inline-flex; gap: 2px; }
+    #datageo-ficha .fx-ferramentas button {
+      background: rgba(3, 10, 18, 0.85); border: 1px solid rgba(34, 211, 238, 0.22); border-radius: 4px;
+      color: #64748b; font-family: inherit; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase;
+      padding: 2px 7px; cursor: pointer;
+    }
+    #datageo-ficha .fx-ferramentas button:hover { color: #22d3ee; border-color: rgba(34, 211, 238, 0.5); }
+    #datageo-ficha .fx-ferramentas button[aria-pressed="true"] { color: #22d3ee; border-color: rgba(34, 211, 238, 0.7); }
+    /* Ficha larga: as seções de cada grupo viram grade (painel de BI). */
+    @container (min-width: 600px) {
+      #datageo-ficha .fx-grupo:not([hidden]) {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 0 18px; align-items: start;
+      }
+      #datageo-ficha .fx-grupo > .fx-section { margin-top: 10px; padding: 8px 10px; background: rgba(15, 23, 42, 0.45); border-radius: 6px; }
+      #datageo-ficha .fx-grupo > .fx-section:first-child { margin-top: 10px; }
+      #datageo-ficha .fx-vbp-serie { height: 80px; }
+    }
+    @container (min-width: 1100px) {
+      #datageo-ficha .fx-body { font-size: 12px; }
+      #datageo-ficha .fx-grupo:not([hidden]) { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+    }
     #datageo-ficha .fx-section { margin-top: 12px; }
     /* Grupos recolhiveis: mesmo desenho dos headers do painel de camadas. */
     #datageo-ficha .fx-grupo-header {
@@ -1133,6 +1170,7 @@ function injectStyles() {
       #datageo-ficha .fx-secao-header { min-height: 32px; }
       #datageo-ficha .fx-close { font-size: 20px; padding: 6px; }
       #datageo-ficha .fx-watch { right: 50px; top: 12px; }
+      #datageo-ficha .fx-resize, #datageo-ficha .fx-larguras { display: none; }
     }
   `;
   document.head.appendChild(style);
@@ -1199,6 +1237,18 @@ function alternarSecao(botao) {
   salvarEscolha(SECOES_KEY, secao.dataset.secao, abrir);
 }
 
+/** Abre ou fecha todos os grupos e seções da ficha atual (e guarda a escolha). */
+function abrirTudo(abrir) {
+  const body = _panel?.querySelector('.fx-body');
+  if (!body) return;
+  body.querySelectorAll('.fx-grupo-header').forEach((h) => {
+    if ((h.getAttribute('aria-expanded') === 'true') !== abrir) alternarGrupo(h);
+  });
+  body.querySelectorAll('.fx-secao-header').forEach((h) => {
+    if ((h.getAttribute('aria-expanded') === 'true') !== abrir) alternarSecao(h);
+  });
+}
+
 function ensurePanel() {
   injectStyles();
   if (_panel) return _panel;
@@ -1207,7 +1257,18 @@ function ensurePanel() {
   _panel.innerHTML = `
     <button class="fx-close" title="Fechar (Esc)">✕</button>
     <button class="fx-watch" type="button" aria-pressed="false" hidden>VIGIAR</button>
-    <div class="fx-header"><div class="fx-nome"></div><div class="fx-meta"></div><div class="fx-resumo"></div></div>
+    <button class="fx-resize" type="button" role="separator" aria-orientation="vertical" aria-valuemin="320"
+      aria-label="Largura da ficha: arraste, ou use as setas (Home: máxima, End: mínima; duplo clique volta ao padrão)"></button>
+    <div class="fx-header"><div class="fx-nome"></div><div class="fx-meta"></div><div class="fx-resumo"></div>
+      <div class="fx-ferramentas">
+        <span class="fx-larguras" role="group" aria-label="Largura da ficha">
+          <button type="button" data-largura="compacta" aria-pressed="false">Compacta</button>
+          <button type="button" data-largura="ampla" aria-pressed="false">Ampla</button>
+          <button type="button" data-largura="painel" aria-pressed="false">Painel</button>
+        </span>
+        <button type="button" class="fx-tudo" data-abrir="true">Abrir tudo</button>
+        <button type="button" class="fx-tudo" data-abrir="false">Fechar tudo</button>
+      </div></div>
     <div class="fx-body"></div>
     <div class="fx-fontes">SEAB/DERAL · IBGE · SINESP · TSE 2024 · InfoDengue · FIRMS · INMET · BR-DWGD · ANA · CEMADEN · AQICN · INCRA · SICAR/SFB · MDA · MDS · IAT · IDR · SISAGUA · INPE · IPARDES (BDEweb) · ADAPAR · DataGeo PR</div>
   `;
@@ -1220,6 +1281,8 @@ function ensurePanel() {
     if (secao) alternarSecao(secao);
   });
   _panel.querySelector('.fx-watch').addEventListener('click', toggleWatch);
+  ligarLargura(_panel);
+  _panel.querySelectorAll('.fx-tudo').forEach((b) => b.addEventListener('click', () => abrirTudo(b.dataset.abrir === 'true')));
   // A lista de vigiados pode mudar pelo painel VIGILÂNCIA (botão ✕).
   window.addEventListener('dgp:area-watch-changed', syncWatchButton);
   document.addEventListener('keydown', (e) => {
