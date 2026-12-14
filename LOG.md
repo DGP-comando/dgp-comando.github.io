@@ -1422,3 +1422,10 @@ A sessão que criou este repo. Arco completo, do estudo ao produto:
 - Próximo (Fase 3): card de clique no município (ReconhecimentoPage no
   globo), KPIs agro no HUD, auth compartilhada, deep links para o console,
   publicação do `dist/` (aguarda decisão de hospedagem/domínio).
+
+## 2026-12-14 · resumos do externo em produção
+
+- Termo do externo `externo-2026-12-13` (texto aprovado por Avner). Auditoria 5: SAFE TO RELEASE; corrigido o CAF PJ com códigos de fora do PR.
+- Upload `--externo` (6 arquivos, hash igual ao auditado), migration 060 aplicada (c2, `supabase@2 db push --linked`), merge na main com deploy.
+- Teste com conta externa de teste: RLS (externo/ 200, completos bloqueados), site público 404 para a cópia, ficha de Toledo com CAF, ADAPAR, SUSAF, agroindústrias e GETEC.
+- Pendente: revogar a conta `externo.teste@example.com` quando não for mais útil.
