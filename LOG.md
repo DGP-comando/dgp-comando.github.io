@@ -1477,3 +1477,20 @@ A sessão que criou este repo. Arco completo, do estudo ao produto:
 - Externo na regional/estado: pisos somados da cópia municipal auditada (`src/data/agregadoExterno.js`), sem total verdadeiro, mediana ou percentual; campo em `quase` ou grupo suprimido some. Auditoria independente: SAFE.
 - Termo do externo `externo-2026-12-14` ("por município, por região e do estado"), texto aprovado por Avner.
 - Verificado em produção com a conta externa de teste: termo novo e ficha estadual. Regional coberta por testes e auditoria, não aberta no navegador.
+
+## Sessão 2026-12-14 (fim da tarde): alcance das torres com sombra de relevo
+
+- Estudo novo e local em `GitHub/cobertura-relevo-pr`, que traz para cá só as camadas prontas. O método está no README de lá.
+- Rodou um viewshed para cada um dos 5.099 sites de torre, sobre o MDE ALOS PALSAR de 12,5 m.
+  - Antena a 35 m e aparelho a 1,5 m, com k = 4/3.
+  - Corte no raio nominal de cada tecnologia, o mesmo da camada.
+- Calibrei uma folga de obstrução de 40 m contra a predição 4G das operadoras (ANATEL, -110 dBm, jan/2024).
+  - No estado, o modelo dá 50,0% da área com 4G e as operadoras dão 51,4%.
+  - A precisão ficou em 85% e a revocação em 82%.
+  - Com folga de 20 m, o modelo ficava em 41,6%.
+- `cobertura-relevo-pr.json` (42 KB) traz o % da área por tecnologia, no raio nominal e com relevo, além da predição 4G. A ficha mostra isso na seção Conectividade, com média ponderada por área na regional e no estado.
+- `conectividade-sem-4g.geojson` (2 MB) substitui a mancha antiga, que só cobria Tapejara.
+  - Laranja é sombra de relevo: 33.643 km².
+  - Cinza é área fora do alcance nominal: 66.085 km².
+- Limites: torres de SP, SC, MS e Paraguai não entram, então a fronteira sai subestimada (Adrianópolis tem 13% no modelo e 31% nas operadoras). O MDE é de superfície e vem de SRTM reamostrado. O estudo não é medição.
+- Na ficha larga, uma seção muito mais alta que as vizinhas, como a CAF, passa a ocupar a linha inteira, com o conteúdo distribuído em colunas.

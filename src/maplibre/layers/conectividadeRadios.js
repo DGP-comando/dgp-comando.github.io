@@ -21,7 +21,10 @@ import { EMPTY_FC, defineLayer, fc, fmtCoord, point, tipCard, zoomForHeight } fr
 // ------------------------------------------------------------ conectividade
 
 const TORRES_URL = '/data/conectividade-torres.json';
-const COBERTURA_URL = '/data/conectividade-sem-cobertura.geojson';
+// Áreas SEM 4G do estudo cobertura-relevo-pr: 'sombra' (dentro do raio nominal,
+// bloqueada pelo relevo) e 'fora' (além do alcance nominal de qualquer site 4G).
+const COBERTURA_URL = '/data/conectividade-sem-4g.geojson';
+const COR_SEM_4G = Object.freeze({ sombra: '#f97316', fora: '#64748b' });
 const ANEL_PONTOS = 96;
 
 /** Mesmas classes e cores do app (geração mais alta da torre). */
@@ -74,10 +77,18 @@ export function buildTorres(data, lookup = centroidByIbge) {
   return { fc: fc(features), props, counts, legend: conectividadeLegend(counts), vintage };
 }
 
-/** Linha do painel, como o getStats do app: área sem 3G+ e DATA do levantamento. */
+/**
+ * Linha do painel: área sem 4G (total e quanto é sombra de relevo) e DATA do
+ * levantamento. `areaKm2` aceita o número antigo ou {sombra, fora}.
+ */
 export function conectividadeInfo(areaKm2, vintage) {
   const partes = [];
-  if (areaKm2) partes.push(`${Math.round(areaKm2).toLocaleString('pt-BR')} km² sem 3G+`);
+  const km = (v) => `${Math.round(v).toLocaleString('pt-BR')} km²`;
+  if (areaKm2 && typeof areaKm2 === 'object') {
+    const sombra = Number(areaKm2.sombra) || 0;
+    const total = sombra + (Number(areaKm2.fora) || 0);
+    if (total) partes.push(`${km(total)} sem 4G (${km(sombra)} por relevo)`);
+  } else if (areaKm2) partes.push(`${km(areaKm2)} sem 3G+`);
   if (vintage) partes.push(`levantamento ${vintage}`);
   return partes.join(' · ');
 }
@@ -133,7 +144,7 @@ export function torreTooltip(t) {
       ['Alcance nominal', tecs.map((tec) => `${tec} ${kmFmt(ALCANCE_NOMINAL_KM[tec])}`).join(' · ')],
       ['Coordenadas', fmtCoord(t.lat, t.lon, 5)],
     ],
-    note: 'Anéis = alcance ESTIMADO de macrocélula rural, não medição; a mancha cinza é a área sem 3G+ medida.',
+    note: 'Anéis = alcance nominal ESTIMADO, não medição. Mancha laranja = sem 4G por sombra de relevo; cinza = fora do alcance nominal (estimativa por linha de visada).',
     source: `ANATEL · IDR-PR${vintage ? ` · levantamento ${vintage}` : ''}`,
   });
 }
@@ -173,7 +184,10 @@ const conectividade = (() => {
         type: 'fill',
         source: 'dg-conect-cobertura',
         metadata: { 'dg:legenda': false },
-        paint: { 'fill-color': '#64748b', 'fill-opacity': 0.22 },
+        paint: {
+          'fill-color': ['match', ['get', 'classe'], 'sombra', COR_SEM_4G.sombra, COR_SEM_4G.fora],
+          'fill-opacity': ['match', ['get', 'classe'], 'sombra', 0.3, 0.22],
+        },
       },
       {
         id: 'dg-conect-aneis-fill',
@@ -219,7 +233,7 @@ const conectividade = (() => {
       legend = built.legend;
       ctx.setData('dg-conect-torres', built.fc);
       ctx.setData('dg-conect-cobertura', cobertura);
-      return { count: torres.torres.length, info: conectividadeInfo(Number(cobertura.areaKm2) || null, built.vintage) };
+      return { count: torres.torres.length, info: conectividadeInfo(typeof cobertura.areaKm2 === 'object' ? cobertura.areaKm2 : Number(cobertura.areaKm2) || null, built.vintage) };
     },
 
     onEnable(ctx) {

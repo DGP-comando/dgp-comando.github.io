@@ -65,6 +65,7 @@ test('anéis: fechados, do maior para o menor, raio certo', () => {
 test('info da linha: área e data do levantamento', () => {
   assert.equal(conectividadeInfo(132692.4, '2024-01'), `${(132692).toLocaleString('pt-BR')} km² sem 3G+ · levantamento 2024-01`);
   assert.equal(conectividadeInfo(null, null), '');
+  assert.equal(conectividadeInfo({ sombra: 1500, fora: 8500 }, '2024-01'), `${(10000).toLocaleString('pt-BR')} km² sem 4G (${(1500).toLocaleString('pt-BR')} km² por relevo) · levantamento 2024-01`);
 });
 
 test('rádios: ponto por município, tamanho e estado ao vivo', () => {
