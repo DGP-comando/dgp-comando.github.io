@@ -54,7 +54,8 @@ import { IPARDES_SECTIONS } from './datageoFichaIpardes.js';
 import { getCamaras, prefeitosPorPartido } from './data/politicaMunicipal.js';
 import { getVbpSerie } from './data/vbpSerie.js';
 import { getResumosCamadas, somarPopulacao } from './data/resumosCamadas.js';
-import { ligarLargura } from './fichaLargura.js';
+import { getCoberturaRelevo } from './data/coberturaRelevo.js';
+import { ligarLargura, ligarDistribuicao } from './fichaLargura.js';
 
 const esc = (t) =>
   String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -978,15 +979,33 @@ const SECTIONS = {
     return section('Energia · geração', rows.join(''));
   },
 
-  /** Torres de celular por tecnologia. */
-  conectividade({ camadas }) {
+  /** Torres de celular por tecnologia e alcance com sombra de relevo. */
+  conectividade({ camadas, cobRelevo }) {
     const t = camadas?.blocos.tor;
-    if (!t?.n) return null;
-    const por100 = camadas.areaKm2 > 0 ? (t.n / camadas.areaKm2) * 100 : null;
-    return section('Conectividade · torres',
-      `<div>Torres de celular: <b>${fmtN(t.n)}</b>${por100 !== null ? ` · <b>${fmtN(por100, 1)}</b> por 100 km²` : ''}</div>` +
-      `<div class="fx-sub">com 4G <b>${fmtN(t.g4 ?? 0)}</b> <span class="fx-dim">(${fmtPct(t.g4 ?? 0, t.n)})</span> · com 5G <b>${fmtN(t.g5 ?? 0)}</b></div>` +
-      `<div class="fx-dim">${esc(camadas.fontes.tor ?? '')}</div>`);
+    const rows = [];
+    if (t?.n) {
+      const por100 = camadas.areaKm2 > 0 ? (t.n / camadas.areaKm2) * 100 : null;
+      rows.push(`<div>Torres de celular: <b>${fmtN(t.n)}</b>${por100 !== null ? ` · <b>${fmtN(por100, 1)}</b> por 100 km²` : ''}</div>`,
+        `<div class="fx-sub">com 4G <b>${fmtN(t.g4 ?? 0)}</b> <span class="fx-dim">(${fmtPct(t.g4 ?? 0, t.n)})</span> · com 5G <b>${fmtN(t.g5 ?? 0)}</b></div>`,
+        `<div class="fx-dim">${esc(camadas.fontes.tor ?? '')}</div>`);
+    }
+    const c = cobRelevo;
+    if (c?.tec?.['4G']) {
+      const g4 = c.tec['4G'];
+      const sombra = Math.max(g4.nominal - g4.relevo, 0);
+      const pct = (v) => `${fmtN(v, v < 10 ? 1 : 0)}%`;
+      rows.push(`<div style="margin-top:6px">Área com 4G, considerando o relevo: <b>${pct(g4.relevo)}</b></div>`,
+        `<div class="fx-sub">no raio nominal ${pct(g4.nominal)} · sombra de relevo <b>${pct(sombra)}</b> da área` +
+        (c.pred4G !== null ? ` · predição das operadoras ${pct(c.pred4G)}` : '') + '</div>');
+      const linhas = ['2G', '3G', '5G'].filter((k) => c.tec[k]?.nominal > 0)
+        .map((k) => `${k} ${pct(c.tec[k].relevo)} <span class="fx-dim">(nominal ${pct(c.tec[k].nominal)})</span>`);
+      if (linhas.length) rows.push(`<div class="fx-sub">${linhas.join(' · ')}</div>`);
+      const pa = c.parametros ?? {};
+      rows.push(`<div class="fx-dim">Estimativa por linha de visada no MDE de 12,5 m: antena ${fmtN(pa.antena_m ?? 0)} m, ` +
+        `aparelho ${String(pa.receptor_m ?? 1.5).replace('.', ',')} m, folga de ${fmtN(pa.tolerancia_m ?? 0)} m calibrada nas predições das operadoras. ` +
+        'Não é medição; torres de estados vizinhos não entram. Torres de jan/2024.</div>');
+    }
+    return rows.length ? section('Conectividade · torres e alcance', rows.join('')) : null;
   },
 
   /** Reforma agrária e povos e comunidades tradicionais (público prioritário da ATER). */
@@ -1158,7 +1177,12 @@ function injectStyles() {
     @container (min-width: 600px) {
       #datageo-ficha .fx-grupo:not([hidden]) {
         display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 0 18px; align-items: start;
+        grid-auto-flow: row dense;
       }
+      /* Seção muito mais alta que as vizinhas: linha inteira, conteúdo em colunas. */
+      #datageo-ficha .fx-grupo > .fx-section.fx-larga { grid-column: 1 / -1; }
+      #datageo-ficha .fx-section.fx-larga > .fx-secao-corpo { column-width: 300px; column-gap: 28px; column-rule: 1px solid rgba(103, 232, 249, 0.08); }
+      #datageo-ficha .fx-section.fx-larga > .fx-secao-corpo > * { break-inside: avoid; }
       #datageo-ficha .fx-grupo > .fx-section { margin-top: 10px; padding: 8px 10px; background: rgba(15, 23, 42, 0.45); border-radius: 6px; }
       #datageo-ficha .fx-grupo > .fx-section:first-child { margin-top: 10px; }
       #datageo-ficha .fx-vbp-serie { height: 80px; }
@@ -1383,10 +1407,12 @@ function ensurePanel() {
     if (header) alternarGrupo(header);
     const secao = e.target.closest?.('.fx-secao-header');
     if (secao) alternarSecao(secao);
+    if (header || secao) redistribuir();
   });
+  const redistribuir = ligarDistribuicao(_panel.querySelector('.fx-body'));
   _panel.querySelector('.fx-watch').addEventListener('click', toggleWatch);
   ligarLargura(_panel);
-  _panel.querySelectorAll('.fx-tudo').forEach((b) => b.addEventListener('click', () => abrirTudo(b.dataset.abrir === 'true')));
+  _panel.querySelectorAll('.fx-tudo').forEach((b) => b.addEventListener('click', () => { abrirTudo(b.dataset.abrir === 'true'); redistribuir(); }));
   // A lista de vigiados pode mudar pelo painel VIGILÂNCIA (botão ✕).
   window.addEventListener('dgp:area-watch-changed', syncWatchButton);
   document.addEventListener('keydown', (e) => {
@@ -1537,7 +1563,7 @@ export async function openFicha({ ibge, nome, info }) {
   // arquivos estaticos: em paralelo com o Supabase, e sem poder derrubar a
   // ficha (nenhum deles lanca).
   await renderSecoes(panel, seq, async () => {
-    const [ficha, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe, posVbp, ipd, camara, vbpSerie, camadas] = await Promise.all([
+    const [ficha, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe, posVbp, ipd, camara, vbpSerie, camadas, cobRelevo] = await Promise.all([
       fetchMunicipioFicha(ibge, nome),
       getClimaMunicipio(ibge),
       getCarMunicipio(ibge),
@@ -1564,8 +1590,9 @@ export async function openFicha({ ibge, nome, info }) {
       getCamaras([ibge]),
       getVbpSerie([ibge]),
       getResumosCamadas([ibge]),
+      getCoberturaRelevo([ibge]),
     ]);
-    return { camadas, vbpSerie, camara, ipd, posVbp, ficha, info, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
+    return { camadas, cobRelevo, vbpSerie, camara, ipd, posVbp, ficha, info, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
   });
 }
 
@@ -1638,7 +1665,7 @@ export async function openFichaRegiao({ nome, meta, ibges }) {
   panel.querySelector('.fx-meta').textContent = meta;
   mostrarResumo(panel, []);
   await renderSecoes(panel, seq, async () => {
-    const [ind, car, info, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe, ipd, camara, infoMun, vbpSerie, camadas] = await Promise.all([
+    const [ind, car, info, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe, ipd, camara, infoMun, vbpSerie, camadas, cobRelevo] = await Promise.all([
       getIndicadores(ibges),
       getCarAgregado(ibges),
       infoAgregada(ibges),
@@ -1663,9 +1690,10 @@ export async function openFichaRegiao({ nome, meta, ibges }) {
       loadMunicipiosInfo(),
       getVbpSerie(ibges),
       getResumosCamadas(ibges),
+      getCoberturaRelevo(ibges),
     ]);
     const prefeitos = prefeitosPorPartido(infoMun?.municipios, ibges);
-    return { camadas, vbpSerie, prefeitos, camara, ipd, ficha: {}, info, car, ind, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
+    return { camadas, cobRelevo, vbpSerie, prefeitos, camara, ipd, ficha: {}, info, car, ind, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
   });
 }
 

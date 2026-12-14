@@ -33,3 +33,11 @@ test('teclas: setas em passos de 40, Home/End nos extremos, outras ignoradas', (
   assert.equal(teclar(400, 'End', 1920), MIN);
   assert.equal(teclar(400, 'a', 1920), null);
 });
+
+test('secoesLargas: só a muito alta, só com 2+ colunas', async () => {
+  const { secoesLargas } = await import('./fichaLargura.js');
+  assert.deepEqual(secoesLargas([200, 300, 250, 1400], 4), [false, false, false, true]);
+  assert.deepEqual(secoesLargas([200, 300, 250, 1400], 1), [false, false, false, false]);
+  assert.deepEqual(secoesLargas([100, 380], 3), [false, false]);
+  assert.deepEqual(secoesLargas([500], 3), [false]);
+});
