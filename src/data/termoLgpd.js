@@ -44,14 +44,14 @@ export const TERMO_TEXTO = Object.freeze([
 // este outro termo: ele acessa dado público e os resumos agregados por município das
 // bases restritas, com supressão de números pequenos (pasta externo/ do bucket,
 // migrations 051, 053 e 060 do c2). Versão própria: mudar o texto pede nova assinatura.
-export const TERMO_EXTERNO_VERSAO = 'externo-2026-12-13';
+export const TERMO_EXTERNO_VERSAO = 'externo-2026-12-14';
 export const TERMO_EXTERNO_TITULO = 'Termo de uso para usuário externo';
 
 export const TERMO_EXTERNO_TEXTO = Object.freeze([
   'Declaro que acesso a plataforma DataGeo Paraná por credencial pessoal e intransferível, concedida como '
     + 'usuário externo a partir da solicitação feita em nome da entidade que informei.',
   'Estou ciente de que, como usuário externo, tenho acesso a camadas de fontes abertas e a resumos agregados por '
-    + 'município, inclusive de cadastros de acesso restrito (como o CAF e o cadastro da Defesa Agropecuária), '
+    + 'município, por região e do estado, inclusive de cadastros de acesso restrito (como o CAF e o cadastro da Defesa Agropecuária), '
     + 'sempre sem dados pessoais e com supressão dos números pequenos que poderiam identificar alguém. Registros '
     + 'individuais não ficam disponíveis para mim, e me comprometo a não tentar identificar pessoas a partir '
     + 'desses resumos.',
