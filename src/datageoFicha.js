@@ -406,7 +406,7 @@ const SECTIONS = {
       `<div class="fx-sub">Por projeto</div>${barrasClasse(linhas)}` +
       '<div class="fx-dim">IDR-Paraná · GETEC (SISATER), cadastro do ano · ponto pela família na CAF ou pela ADAPAR; ' +
       'sem ponto, no centro do município · pontos na camada URs do GETEC</div>' +
-      (urs.parcial ? '<div class="fx-dim">Projetos com 1 ou 2 URs ficam fora da lista e contam como 1 no \"pelo menos\" (supressão de célula pequena).</div>' : ''));
+      (urs.parcial ? '<div class="fx-dim">Números mínimos: cada município com 1 ou 2 URs num projeto conta como 1; projeto só com 1 ou 2 URs fica fora da lista (supressão de célula pequena).</div>' : ''));
   },
 
   /** Propriedades com exploração pecuária ativa (ADAPAR, bucket privado), por atividade e DAP/CAF. */
@@ -420,7 +420,7 @@ const SECTIONS = {
       `<div>Propriedades com exploração pecuária ativa: <b>${adp.parcial && adp.total !== null ? 'pelo menos ' : ''}${fmtN(adp.total)}</b></div>` +
       `<div class="fx-sub">Por atividade</div>${barrasClasse(linhas(adp.atividades, ATIVIDADES_CURTO, ATIVIDADES_CORES, adp.a))}` +
       (adp.grupos.length ? `<div class="fx-sub">Por DAP/CAF no cadastro</div>${barrasClasse(linhas(adp.grupos, adp.grupos, EXPLORACOES_CORES, adp.g))}` : '') +
-      (adp.parcial ? '<div class="fx-dim">Atividades com 1 ou 2 propriedades ficam fora da lista e contam como 1 no \"pelo menos\" (supressão de célula pequena).</div>' : '') +
+      (adp.parcial ? '<div class="fx-dim">Números mínimos: cada município com 1 ou 2 propriedades numa atividade conta como 1; atividade só com 1 ou 2 fica fora da lista (supressão de célula pequena).</div>' : '') +
       `<div class="fx-dim">ADAPAR · cadastro de ${esc(periodo(adp.referencia))}, propriedades com coordenada; atividade pelos ` +
       `${esc(adp.fonteAtividade)} na mesma coordenada (sem espécie: propriedade nova, coordenada alterada ou só ovinos, ` +
       'caprinos ou equinos, fora desses cadastros); a mesma coordenada com os mesmos produtores conta uma vez · pontos na ' +

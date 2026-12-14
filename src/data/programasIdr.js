@@ -78,15 +78,17 @@ export function resumoUrsGetec(fc, ibges) {
  */
 export function resumoUrsGetecAgregado(d, ibges) {
   if (!d?.municipios) return null;
-  const projetos = {};
+  const porProjeto = {};
   const vals = [];
   for (const c of ibges ?? []) {
     for (const [proj, n] of Object.entries(d.municipios[String(c)]?.projetos ?? {})) {
       vals.push(n);
-      if (n !== null) projetos[proj] = (projetos[proj] ?? 0) + n;
+      (porProjeto[proj] ??= []).push(n);
     }
   }
-  return { total: somaSup(vals), projetos: Object.entries(projetos).sort((a, b) => b[1] - a[1]), parcial: temSuprimida(vals) };
+  // Cada projeto é piso como o total: célula 1-2 conta 1; só célula suprimida sozinha fica fora ("<3").
+  const projetos = Object.entries(porProjeto).map(([p, ns]) => [p, somaSup(ns)]).filter(([, v]) => v !== null && v > 0);
+  return { total: somaSup(vals), projetos: projetos.sort((a, b) => b[1] - a[1]), parcial: temSuprimida(vals) };
 }
 
 let pGetec = null;

@@ -46,7 +46,9 @@ export function resumoExploracoes(d, ibges) {
   const a = d.atividades.map((_, i) => somaSup(ms.map((m) => m.a?.[i])));
   const base = g.length ? g : a;
   const { referencia, fonte_atividade: fonteAtividade, grupos, atividades } = d;
-  return { total: somaSup(base), parcial: temSuprimida(base), g, a, referencia, fonteAtividade, grupos, atividades };
+  // parcial pelas células de cada município: a soma da regional já não traz null.
+  const parcial = ms.some((m) => temSuprimida([...(m.g ?? []), ...(m.a ?? [])]));
+  return { total: somaSup(base), parcial, g, a, referencia, fonteAtividade, grupos, atividades };
 }
 
 /**
