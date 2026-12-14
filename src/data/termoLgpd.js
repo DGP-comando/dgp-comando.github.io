@@ -41,16 +41,20 @@ export const TERMO_TEXTO = Object.freeze([
 ]);
 
 // Usuário externo (app_metadata.datageo_externo, src/data/acessoExterno.js) assina
-// este outro termo: ele só acessa dado público (migrations 051 e 053 do c2), então
-// a obrigação é citar a fonte. Versão própria: mudar de perfil pede nova assinatura.
-export const TERMO_EXTERNO_VERSAO = 'externo-2026-10-20';
+// este outro termo: ele acessa dado público e os resumos agregados por município das
+// bases restritas, com supressão de números pequenos (pasta externo/ do bucket,
+// migrations 051, 053 e 060 do c2). Versão própria: mudar o texto pede nova assinatura.
+export const TERMO_EXTERNO_VERSAO = 'externo-2026-12-13';
 export const TERMO_EXTERNO_TITULO = 'Termo de uso para usuário externo';
 
 export const TERMO_EXTERNO_TEXTO = Object.freeze([
   'Declaro que acesso a plataforma DataGeo Paraná por credencial pessoal e intransferível, concedida como '
     + 'usuário externo a partir da solicitação feita em nome da entidade que informei.',
-  'Estou ciente de que, como usuário externo, tenho acesso apenas a dados públicos: camadas de fontes abertas e '
-    + 'indicadores agregados, sem dados pessoais.',
+  'Estou ciente de que, como usuário externo, tenho acesso a camadas de fontes abertas e a resumos agregados por '
+    + 'município, inclusive de cadastros de acesso restrito (como o CAF e o cadastro da Defesa Agropecuária), '
+    + 'sempre sem dados pessoais e com supressão dos números pequenos que poderiam identificar alguém. Registros '
+    + 'individuais não ficam disponíveis para mim, e me comprometo a não tentar identificar pessoas a partir '
+    + 'desses resumos.',
   'Ao usar, reproduzir ou divulgar mapas, dados ou indicadores obtidos na plataforma, em qualquer meio '
     + '(relatórios, apresentações, publicações, sites e redes sociais), citarei a fonte: "DataGeo Paraná" e a '
     + 'fonte original indicada em cada camada.',

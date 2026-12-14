@@ -70,9 +70,11 @@ test('externo assina o termo de uso; servidor, o de LGPD; trocar de perfil pede 
   assert.equal(r.usuario.nome, 'Conceição');
 });
 
-test('texto do termo externo: dado público, citar a fonte, sem travessão e sem atribuir ao IDR', () => {
+test('texto do termo externo: resumos agregados sem dado pessoal, citar a fonte, sem travessão e sem atribuir ao IDR', () => {
   const t = TERMO_EXTERNO_TEXTO.join(' ');
-  assert.match(t, /apenas a dados públicos/);
+  assert.match(t, /resumos agregados por município/);
+  assert.match(t, /sem dados pessoais e com supressão dos números pequenos/);
+  assert.match(t, /Registros individuais não ficam disponíveis/);
   assert.match(t, /citarei a fonte: "DataGeo Paraná"/);
   assert.match(t, /12 meses/);
   assert.ok(!t.includes('—'), 'sem travessão');
