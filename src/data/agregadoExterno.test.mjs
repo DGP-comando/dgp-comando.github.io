@@ -68,3 +68,12 @@ test('dados reais: piso do externo nunca passa do total verdadeiro (regionais e 
   }
   assert.ok(checados > 100);
 });
+
+test('servidor: recorte com todos os municípios usa o bloco estado do build', async () => {
+  const { recorteCaf } = await import('./cafFamilias.js');
+  const d = { estado: { caf: { '2025-10': 9 } }, municipios: { 1: { caf: { '2025-10': 4 } }, 2: { caf: { '2025-10': 5 } } },
+    regionais: { R: { municipios: ['1'], caf: {} } } };
+  assert.equal(recorteCaf(d, [2, 1]), d.estado);
+  assert.equal(recorteCaf(d, [1]), d.municipios[1]);
+  assert.equal(recorteCaf(d, [1, 3]), null);
+});
