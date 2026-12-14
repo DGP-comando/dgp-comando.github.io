@@ -13,6 +13,7 @@
 import { dgFetchData, dgJsonResumo } from './datageoClient.js';
 import { semPrivado } from './acessoExterno.js';
 import { somaSup, temSuprimida } from './resumosExternos.js';
+import { cafAgregadoExterno } from './agregadoExterno.js';
 
 /** Cor de cada grupo de produto principal, na ordem de `grupos` do build. */
 export const CAF_CORES = Object.freeze([
@@ -113,15 +114,18 @@ export function recorteCaf(dados, ibges) {
   const lista = (ibges ?? []).map(String);
   if (!dados || !lista.length) return null;
   if (lista.length === 1) return dados.municipios?.[lista[0]] ?? null;
+  // Estado: o build já traz o agregado das 399 (medianas não somam).
+  const todos = Object.keys(dados.municipios ?? {});
+  if (dados.estado && lista.length === todos.length && todos.every((c) => lista.includes(c))) return dados.estado;
   const chave = [...lista].sort().join(',');
   return Object.values(dados.regionais ?? {}).find((r) => r.municipios.join(',') === chave) ?? null;
 }
 
 /** Agregado + metadados (referência, IPCA, grupos) para a ficha; null sem dado. */
 export async function getCaf(ibges) {
-  // Externo: CAF só na ficha municipal (regional menos municípios recuperava célula suprimida).
-  if (semPrivado() && (ibges ?? []).length !== 1) return null;
   const [dados, pj] = await Promise.all([loadCafMunicipios(), loadCafPjResumo()]);
+  // Externo na regional/estado: piso somado da cópia municipal (agregadoExterno.js), nunca total verdadeiro.
+  if (semPrivado() && (ibges ?? []).length > 1) return cafAgregadoExterno(dados, pj, ibges);
   const r = recorteCaf(dados, ibges);
   if (!r) return null;
   const { referencia, anterior, ipca, vence_dias: venceDias, grupos } = dados;

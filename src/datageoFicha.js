@@ -29,6 +29,7 @@ import { mesAno } from './data/cadunicoRural.js';
 import { getExtensionistas } from './data/servidoresIdr.js';
 import { getSusaf } from './data/susaf.js';
 import { semPrivado } from './data/acessoExterno.js';
+import { temSessao } from './data/datageoAuth.js';
 import { gerenteDaRegional, getGerentes } from './data/gerentesIdr.js';
 import { linhasCabecalho } from './fichaCabecalho.js';
 import { getChefiasOrgaos, getUnidadesIdr } from './data/chefiasOrgaos.js';
@@ -142,9 +143,9 @@ const SECTIONS = {
   territorio({ ind, gerentes }) {
     if (!ind) return null;
     const rows = [
-      // Sem agro_* = ficha regional do externo (base restrita só na municipal).
       // Cópia do externo: parte aberta (SIGSIF/OSM) e IDR separados, sem total (total - aberta daria o IDR exato).
-      ind.agro_sif !== undefined ? `<div>Agroindústrias: SIGSIF/OSM <b>${fmtN(ind.agro_sif)}</b> · cadastro IDR <b>${fmtN(ind.agro_idr)}</b></div>`
+      // Na regional/estado do externo o IDR é piso (célula 1-2 conta 1).
+      ind.agro_sif !== undefined ? `<div>Agroindústrias: SIGSIF/OSM <b>${fmtN(ind.agro_sif)}</b> · cadastro IDR <b>${ind.agro_idr_parcial ? 'pelo menos ' : ''}${fmtN(ind.agro_idr)}</b></div>`
       : ind.agro_total === undefined ? '' : `<div>Agroindústrias: <b>${fmtN(ind.agro_total)}</b> · IDR <b>${fmtN(ind.agro_idr)}</b> ` +
         `<span class="fx-dim">(${fmtPct(ind.agro_idr, ind.agro_total)} no cadastro IDR)</span></div>`,
       `<div>Estradas: <b>${fmtN(ind.km_total)} km</b> · rurais <b>${fmtN(ind.km_rural)} km</b> ` +
@@ -219,7 +220,9 @@ const SECTIONS = {
     if (sus.n > 1) {
       return section('SUSAF-PR', `<div>Aderiram: <b>${fmtN(sus.aderiram)}</b> de ${fmtN(sus.n)} municípios ` +
         `<span class="fx-dim">(${fmtN(sus.viaConsorcio)} via consórcio)</span></div>` +
-        `<div>Estabelecimentos indicados: <b>${fmtN(sus.estabelecimentos)}</b></div>${rodape}`);
+        `<div>Estabelecimentos indicados: <b>${sus.parcial && sus.estabelecimentos !== null ? 'pelo menos ' : ''}${fmtN(sus.estabelecimentos)}</b></div>` +
+        (sus.parcial ? '<div class="fx-dim">Municípios com 1 ou 2 estabelecimentos contam como 1; sem número no mapa ficam de fora (supressão de célula pequena).</div>' : '') +
+        rodape);
     }
     if (!sus.adesao) return section('SUSAF-PR', `<div>Não aderiu ao SUSAF-PR</div>${rodape}`);
     const via = sus.adesao === 'consorcio' ? 'via consórcio intermunicipal (consórcio não detalhado)' : 'com SIM próprio';
@@ -1424,6 +1427,17 @@ export async function openFichaRegiao({ nome, meta, ibges }) {
     ]);
     return { ipd, ficha: {}, info, car, ind, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
   });
+}
+
+/**
+ * Ficha do estado: a regional com os 399 municípios (botão "Voltar à visão do
+ * Paraná"). Só com sessão do DataGeo; sem ela, o botão só move a câmera.
+ */
+export async function openFichaEstado() {
+  if (!(await temSessao().catch(() => false))) return;
+  const ibges = Object.keys((await loadMunicipiosInfo())?.municipios ?? {});
+  if (!ibges.length) return;
+  await openFichaRegiao({ nome: 'Paraná', meta: `Estado · ${ibges.length} municípios`, ibges });
 }
 
 /**

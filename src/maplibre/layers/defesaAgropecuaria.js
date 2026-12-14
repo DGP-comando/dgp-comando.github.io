@@ -18,7 +18,6 @@
 
 import { periodo } from '../../data/cafFamilias.js';
 import { dgFetchData, dgJsonResumo } from '../../data/datageoClient.js';
-import { semPrivado } from '../../data/acessoExterno.js';
 import { somaSup, temSuprimida } from '../../data/resumosExternos.js';
 import {
   ADAPAR_CONTORNO, ADAPAR_LABEL_DIST, ATIVIDADES_CORES, AGROTOXICOS_LEGENDA, ANIMAIS_LEGENDA, CONSOLIDACAO_LEGENDA, EXPLORACOES_CORES,
@@ -52,10 +51,9 @@ export function resumoExploracoes(d, ibges) {
 
 /**
  * Propriedades com exploração pecuária dos municípios (ficha). O externo lê a
- * cópia suprimida (externo/ no bucket) e só na ficha municipal.
+ * cópia suprimida (externo/ no bucket); na regional/estado, o piso somado dela.
  */
 export function getExploracoesMunicipios(ibges) {
-  if (semPrivado() && (ibges ?? []).length !== 1) return Promise.resolve(null);
   resumoP ??= dgJsonResumo('/privado/adapar-exploracoes-municipios.json', 'adapar-exploracoes-municipios.json')
     .then((d) => {
       if (!d) resumoP = null;

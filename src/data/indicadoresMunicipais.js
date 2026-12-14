@@ -12,7 +12,7 @@
 
 import { dgJsonResumo } from './datageoClient.js';
 import { semPrivado } from './acessoExterno.js';
-import { somaSup } from './resumosExternos.js';
+import { somaSup, temSuprimida } from './resumosExternos.js';
 
 const URL = '/privado/indicadores-municipios.json';
 // Externo: cópia com supressão, em externo/ no bucket (build_resumos_externos.mjs).
@@ -54,14 +54,11 @@ export function somarIndicadores(dados, ibges) {
   if (!itens.length) return null;
   const soma = Object.fromEntries(CAMPOS.filter((k) => itens.some((it) => k in it)).map((k) => [k, somaSup(itens.map((it) => it[k]))]));
   const distintos = (k) => [...new Set(itens.flatMap((it) => it[k] ?? []).filter(Boolean))];
-  // Externo: agroindústrias (base restrita) só na ficha municipal; km de estrada segue na regional.
-  if (semPrivado() && itens.length > 1) {
-    delete soma.agro_total;
-    delete soma.agro_sif;
-    delete soma.agro_idr;
-  }
+  // Externo: agro_idr somado como piso (célula 1-2 conta 1); agro_sif é aberto; sem agro_total.
+  const agroIdrParcial = semPrivado() && temSuprimida(itens.map((it) => it.agro_idr)) && itens.length > 1;
   return {
     ...soma,
+    ...(agroIdrParcial ? { agro_idr_parcial: true } : {}),
     ...(itens.length === 1 && itens[0].quase ? { quase: itens[0].quase } : {}),
     n: itens.length,
     associacoes: distintos('associacoes').map((sigla) => ({ sigla, nome: dados.associacoes?.[sigla] ?? '' })),

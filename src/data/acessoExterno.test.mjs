@@ -105,7 +105,7 @@ test('dgJsonResumo: interno lê o completo; externo, a cópia; falha não cruza'
   }
 });
 
-test('externo: resumos restritos só na ficha municipal; a regional vem sem eles', async () => {
+test('externo: regional soma a cópia municipal como piso, sem ler nada fora de externo/', async () => {
   const real = globalThis.fetch;
   const chamadas = [];
   globalThis.fetch = async (url) => {
@@ -123,16 +123,18 @@ test('externo: resumos restritos só na ficha municipal; a regional vem sem eles
     const ind = await getIndicadores([1]);
     assert.deepEqual([ind.agro_sif, ind.agro_idr, 'agro_total' in ind], [7, null, false]);
     const reg = await getIndicadores([1, 2]);
-    assert.equal('agro_sif' in reg || 'agro_idr' in reg || 'agro_total' in reg, false);
+    assert.deepEqual([reg.agro_sif, reg.agro_idr, reg.agro_idr_parcial, 'agro_total' in reg], [11, 2, true, false]);
     assert.equal(reg.km_total, 11);
     assert.equal((await getSusaf([1])).estabelecimentos, null);
-    assert.equal(await getSusaf([1, 2]), null);
+    const sus = await getSusaf([1, 2]);
+    assert.deepEqual([sus.n, sus.aderiram, sus.estabelecimentos], [2, 1, null]);
     const adp = await getExploracoesMunicipios([1]);
     assert.deepEqual([adp.a, adp.total, adp.parcial], [[5, null], 6, true]);
-    assert.equal(await getExploracoesMunicipios([1, 2]), null);
+    const adpR = await getExploracoesMunicipios([1, 2]);
+    assert.deepEqual([adpR.total, adpR.parcial], [6, true]);
     assert.deepEqual(await getUrsGetec([1]), { total: 4, projetos: [['Leite', 3]], parcial: true });
-    assert.equal(await getUrsGetec([1, 2]), null);
-    assert.equal(await getCaf([1, 2]), null);
+    assert.deepEqual(await getUrsGetec([1, 2]), { total: 4, projetos: [['Leite', 3]], parcial: true });
+    assert.equal((await getCaf([1, 2])).agregadoExterno, true);
     assert.deepEqual(chamadas.filter((u) => !/datageo-privado\/externo\//.test(u)), []);
   } finally {
     definirExterno(false);

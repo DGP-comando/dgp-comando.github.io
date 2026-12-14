@@ -83,7 +83,7 @@ import militaryInstallationsLayer from './data/militaryInstallations.js';
 import rocketLaunchesLayer from './data/rocketLaunches.js';
 import { openMunicipioFicha } from './maplibre/layers/municipios.js';
 import { getActiveLayerHost } from './maplibre/layerHost.js';
-import { MUNICIPIO_SELECIONADO_EVENT, getMunicipioSelecionado } from './datageoFicha.js';
+import { MUNICIPIO_SELECIONADO_EVENT, getMunicipioSelecionado, openFichaEstado } from './datageoFicha.js';
 import {
   aggregateLayerLoading,
   canPresentDeferredStatusNotice,
@@ -10060,7 +10060,11 @@ export class StyleManager {
    */
   _initResetParanaButton() {
     if (!this._resetParanaBtn) return;
-    this._paranaResetHandler = () => { this.resetToParanaView(); };
+    // Centralizar no estado também abre a ficha estadual (só com sessão do DataGeo).
+    this._paranaResetHandler = () => {
+      this.resetToParanaView();
+      openFichaEstado().catch((err) => console.warn('[DataGeo:ficha] estado:', err?.message));
+    };
     this._resetParanaBtn.addEventListener('click', this._paranaResetHandler);
   }
 

@@ -8,6 +8,7 @@
 
 import { dgJsonResumo } from './datageoClient.js';
 import { semPrivado } from './acessoExterno.js';
+import { susafAgregadoExterno } from './agregadoExterno.js';
 
 const URL = '/privado/susaf-pr.json';
 // Externo: cópia sem contatos e com supressão, em externo/ no bucket (build_resumos_externos.mjs).
@@ -52,9 +53,11 @@ export function resumirSusaf(dados, ibges) {
 
 /** Para a ficha: nunca lança (a ficha segue sem a seção). */
 export async function getSusaf(ibges) {
-  if (semPrivado() && (ibges ?? []).length !== 1) return null; // externo: só ficha municipal
   try {
-    return resumirSusaf(await loadSusaf(), ibges);
+    const dados = await loadSusaf();
+    // Externo na regional/estado: piso da cópia municipal (agregadoExterno.js).
+    if (semPrivado() && (ibges ?? []).length > 1) return susafAgregadoExterno(dados, ibges);
+    return resumirSusaf(dados, ibges);
   } catch (err) {
     console.warn('[DataGeo:ficha] SUSAF indisponível:', err?.message);
     return null;

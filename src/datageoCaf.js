@@ -142,8 +142,71 @@ function linhaRenda(rotulo, atual, ant, painel, painelAnt, painelN, unidade = ''
   return `<div>${esc(rotulo)}: <b>${brl(atual)}${unidade}</b> ${seta(variacao(ant, atual))}${p}</div>`;
 }
 
+// ------------------------------------------------------------ regional/estado do externo
+
+/** Piso {v, parcial} (agregadoExterno.js): "pelo menos N", "<3" ou ''. */
+const pm = (o) => (o === undefined ? '' : o.v === null ? SUPRIMIDA : `${o.parcial && o.v > 0 ? 'pelo menos ' : ''}${n(o.v)}`);
+const seriePiso = (obj) => Object.entries(obj ?? {}).sort(([a], [b]) => a.localeCompare(b))
+  .map(([k, o]) => `${periodo(k)} <b>${pm(o)}</b>`).join(' → ');
+
+/**
+ * CAF da regional/estado para o externo: só contagens somadas da cópia
+ * municipal, como piso. Medianas, rendas e percentuais ficam na ficha municipal.
+ */
+export function secaoCafAgregadoExterno(c) {
+  const rows = [];
+  const ref = periodo(c.meta.referencia);
+  const chaves = Object.keys(c.caf ?? {}).sort();
+  const ativas = c.caf?.[chaves.at(-1)];
+  rows.push(`<div>Famílias com CAF ativa: <b>${pm(ativas)}</b> <span class="fx-dim">(${ref})</span>` +
+    (c.vencer ? ` · <span class="fx-warn">${pm(c.vencer)} vencem em 6 meses</span>` : '') + '</div>');
+  const extra = [c.vencidas?.v ? `<span class="fx-warn">${pm(c.vencidas)} ativas com validade vencida</span>` : '',
+    c.inativas?.v ? `${pm(c.inativas)} inativas no cadastro (fora das contagens)` : ''].filter(Boolean);
+  if (extra.length) rows.push(`<div class="fx-sub">${extra.join(' · ')}</div>`);
+  rows.push(`<div class="fx-sub">CAF: ${seriePiso(c.caf)}</div>`);
+  rows.push(`<div class="fx-sub">DAP: ${seriePiso(c.dap)} <span class="fx-dim">(a DAP deixou de valer em 2025)</span></div>`);
+  const lista = (c.produtos ?? []).map((t) => ({ label: t.p, v: t.v, txt: pm(t) }));
+  if (lista.length) {
+    const escala = Math.max(1, ...lista.map((t) => t.v ?? 1));
+    const barra = (t) => `<div class="fx-bar-row" title="${esc(`${t.label}: ${t.txt} famílias`)}"><span class="fx-bar-label fx-bar-label-wide">${esc(t.label)}</span>` +
+      `<span class="fx-bar-track"><span class="fx-bar-fill" style="width:${Math.round(((t.v ?? 1) / escala) * 100)}%;background:#a3e635"></span></span>` +
+      `<span class="fx-bar-val fx-bar-val-wide" style="flex-basis:88px">${t.txt}</span></div>`;
+    rows.push(sub('Produtos · nº de famílias que declaram'), lista.slice(0, VISIVEIS).map(barra).join(''));
+    if (lista.length > VISIVEIS) {
+      rows.push(`<details><summary class="fx-dim" style="cursor:pointer">mais ${n(lista.length - VISIVEIS)} produtos</summary>${lista.slice(VISIVEIS).map(barra).join('')}</details>`);
+    }
+    if (c.com_producao) rows.push(`<div class="fx-dim">${pm(c.com_producao)} famílias com produção declarada. Uma família conta em cada produto que declara.</div>`);
+  }
+  const mo = c.mo ?? {};
+  const moTxt = [mo.familiar ? `familiar <b>${pm(mo.familiar)}</b> pessoas` : '', mo.contratada ? `contratada <b>${pm(mo.contratada)}</b>` : '',
+    mo.com_contratada ? `${pm(mo.com_contratada)} famílias contratam` : ''].filter(Boolean);
+  if (moTxt.length) rows.push(`${sub('Mão de obra')}<div>${moTxt.join(' · ')}</div>`);
+  if (c.pronaf) rows.push(`<div class="fx-sub" style="margin-top:8px">Pronaf: ${['A', 'B', 'V'].filter((k) => c.pronaf[k]).map((k) => `${k} <b>${pm(c.pronaf[k])}</b>`).join(' · ')}</div>`);
+  const rot = { assentados: 'assentados', quilombolas: 'quilombolas', indigenas: 'em terra indígena', pncf: 'PNCF', tradicionais: 'povos tradicionais',
+    pescadores: 'pescadores', extrativistas: 'extrativistas', aquicultores: 'aquicultores', silvicultores: 'silvicultores' };
+  const pub = [c.publico, c.atividade].flatMap((g) => Object.entries(g ?? {})).filter(([, o]) => o.v !== 0).map(([k, o]) => `${pm(o)} ${rot[k] ?? esc(k)}`);
+  if (pub.length) rows.push(`<div class="fx-sub">Público prioritário: ${pub.join(' · ')}</div>`);
+  const perfil = [['mulheres', 'mulheres declarantes'], ['jovens', 'jovens 16-29 anos'], ['membros', 'membros das famílias'],
+    ['escol_baixa', 'declarantes até o 5º ano ou sem escolaridade'], ['nao_prop', 'não proprietários'], ['aposent', 'com aposentadoria/pensão'],
+    ['bolsa', 'com Bolsa Família'], ['idr', 'CAFs emitidas pelo IDR']].filter(([k]) => c[k]).map(([k, t]) => `${pm(c[k])} ${t}`);
+  if (perfil.length) rows.push(`<div class="fx-sub">${perfil.join(' · ')}</div>`);
+  if (c.pj) {
+    const tipos = Object.entries(c.pj.tipos).filter(([, o]) => o.v !== 0).map(([t, o]) => `${pm(o)} ${esc(t.toLowerCase())}`);
+    if (tipos.length || c.pj.associadas) {
+      rows.push(`<div class="fx-sub">CAF jurídicas com sede aqui: ${tipos.join(' · ') || '—'}` +
+        (c.pj.associadas ? ` · famílias sócias de alguma: <b>${pm(c.pj.associadas)}</b>` : '') + '</div>');
+    }
+  }
+  rows.push(`<div class="fx-dim">Soma das fichas municipais com supressão (LGPD): contagem de 1 ou 2 entra como 1, ` +
+    `município com menos de 3 famílias (${n(c.pequenos)}) fica de fora, e campo retido em algum município não aparece. ` +
+    'Medianas, rendas e percentuais só na ficha de cada município.</div>');
+  rows.push(`<div class="fx-dim">MDA · CAF PF, extração de ${data(c.meta.referencia)} (acesso restrito)</div>`);
+  return section('Agricultura familiar · CAF (MDA)', rows.join(''));
+}
+
 /** Seção da ficha municipal/regional. `c` = getCaf(ibges); null omite. */
 export function secaoCaf(c) {
+  if (c?.agregadoExterno) return secaoCafAgregadoExterno(c);
   if (c?.pequeno) {
     return section('Agricultura familiar · CAF (MDA)', '<div>Menos de 3 famílias com CAF ativa: resumo suprimido (LGPD).</div>');
   }

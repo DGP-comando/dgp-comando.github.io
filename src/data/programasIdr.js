@@ -93,11 +93,10 @@ let pGetec = null;
 let pGetecExterno = null;
 /**
  * Resumo das URs do GETEC. Interno: conta a camada de pontos (privado).
- * Externo: a cópia agregada, só na ficha municipal. Nunca lança; null sem dado.
+ * Externo: a cópia agregada; na regional/estado, o piso somado dela. Nunca lança; null sem dado.
  */
 export function getUrsGetec(ibges) {
   if (semPrivado()) {
-    if ((ibges ?? []).length !== 1) return Promise.resolve(null);
     pGetecExterno ??= dgJsonResumo('/privado/getec-urs-pr.geojson', 'getec-urs-municipios.json').then((d) => {
       if (!d) pGetecExterno = null;
       return d;
