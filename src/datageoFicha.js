@@ -1161,6 +1161,9 @@ function injectStyles() {
     #datageo-ficha .fx-tip-fonte { margin-top: 4px; font-size: 10px; }
     #datageo-ficha .fx-contato:hover .fx-contato-tip,
     #datageo-ficha .fx-contato:focus-within .fx-contato-tip { display: block; }
+    /* z-index acima do .fx-header (z 2, por causa do tooltip das chefias):
+       sem isso o cabeçalho cobria o ✕ e o VIGIAR e o clique não fechava. */
+    #datageo-ficha .fx-close, #datageo-ficha .fx-watch { z-index: 3; }
     #datageo-ficha .fx-close {
       position: absolute; top: 8px; right: 10px;
       background: none; border: none; color: #64748b; font-size: 16px; cursor: pointer;
