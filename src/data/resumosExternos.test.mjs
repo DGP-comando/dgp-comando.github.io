@@ -97,10 +97,12 @@ test('CAF: arquivo sem regionais nem estado', () => {
 
 test('CAF PJ: sem lista de PJ e sem total; famílias sócias com complemento', () => {
   const d = cafPjExterno({ fonte: 'f', referencia: 'r', tipos: ['A', 'B'], pj: [{ familias: ['123'] }],
-    municipios: { 1: { pj: { A: 1, B: 4 }, associadas: 9 }, 2: { pj: {}, associadas: 9 } } }, { 1: 40, 2: 10 });
-  assert.equal(d.municipios[2].associadas, null); // 10 - 9 = 1 família de fora
+    municipios: { 4100001: { pj: { A: 1, B: 4 }, associadas: 9 }, 4100002: { pj: {}, associadas: 9 },
+      4205001: { pj: {}, associadas: 0 } } }, { 4100001: 40, 4100002: 10 });
+  assert.equal(d.municipios[4100002].associadas, null); // 10 - 9 = 1 família de fora
   assert.equal('pj' in d, false);
-  assert.deepEqual(d.municipios[1], { pj: { A: null, B: 4 }, associadas: 9 });
+  assert.deepEqual(d.municipios[4100001], { pj: { A: null, B: 4 }, associadas: 9 });
+  assert.equal(4205001 in d.municipios, false); // fora do Paraná não sai
 });
 
 test('SUSAF: sem responsável, telefone e e-mail', () => {

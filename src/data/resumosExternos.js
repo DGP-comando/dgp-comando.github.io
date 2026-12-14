@@ -131,7 +131,7 @@ export function cafMunicipiosExterno(d) {
 /** caf-pj.json: contagem por tipo e famílias sócias; sem a lista de PJ e sem total. */
 export function cafPjExterno(d, ativasPorMunicipio = {}) {
   const pequenos = Object.entries(ativasPorMunicipio).filter(([, n]) => !base3(n)).map(([k]) => [k, { pequeno: true }]);
-  const municipios = Object.fromEntries([...Object.entries(d.municipios ?? {}).filter(([k]) => base3(ativasPorMunicipio[k]) || !(k in ativasPorMunicipio)).map(([k, m]) =>
+  const municipios = Object.fromEntries([...Object.entries(d.municipios ?? {}).filter(([k]) => k.startsWith('41') && (base3(ativasPorMunicipio[k]) || !(k in ativasPorMunicipio))).map(([k, m]) =>
     [k, so({ pj: supObj(m.pj, d.tipos ?? Object.keys(m.pj ?? {})), associadas: subconta(m.associadas, ativasPorMunicipio[k]),
       quase: subconta(m.associadas, ativasPorMunicipio[k]) === null && !pequena(m.associadas) ? ['associadas'] : undefined })]), ...pequenos]);
   return { fonte: d.fonte, referencia: d.referencia, tipos: d.tipos, municipios, supressao: NOTA_SUPRESSAO };
