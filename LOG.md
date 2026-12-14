@@ -1494,3 +1494,14 @@ A sessão que criou este repo. Arco completo, do estudo ao produto:
   - Cinza é área fora do alcance nominal: 66.085 km².
 - Limites: torres de SP, SC, MS e Paraguai não entram, então a fronteira sai subestimada (Adrianópolis tem 13% no modelo e 31% nas operadoras). O MDE é de superfície e vem de SRTM reamostrado. O estudo não é medição.
 - Na ficha larga, uma seção muito mais alta que as vizinhas, como a CAF, passa a ocupar a linha inteira, com o conteúdo distribuído em colunas.
+
+## Sessão 2026-12-14 (noite): secretários e legenda SEM 4G
+
+- Secretários do executivo entram no grupo "Prefeituras, secretariado e Câmaras" (`scripts/build_secretarios.py`, `public/data/secretarios-pr.json`).
+  - Estado: 25 cargos tirados do "Quem é quem" do governo (parana.pr.gov.br). O portal manda uma página anti-robô ao urllib, então o script usa curl. A equipe muda com a posse de 2027; rodar de novo depois de 06/01/2027.
+  - Municípios: não existe base aberta com o cargo de secretário. O script usa o ordenador de despesa de cada órgão "SECRETARIA" nos empenhos do TCE-PR (PIT, SIM-AM 2026). Pega o mês mais recente e descarta os órgãos em que o ordenador é o do gabinete, porque em geral é o prefeito.
+  - Resultado: 307 municípios e 2.755 nomes. Os outros 92 não separam despesa por secretaria (Apucarana e Assis Chateaubriand só têm "Executivo") ou o prefeito ordena tudo (Alvorada do Sul).
+  - Alguns XML do TCE trazem `&#1;` e outros caracteres de controle; o script troca por espaço antes de parsear.
+  - Só nome e órgão. O CPF mascarado e os valores ficam de fora.
+- Legenda da Conectividade: "SEM 4G: sombra de relevo" e "SEM 4G: fora do alcance", com a área; clicar no item esconde a mancha.
+- Mancha sem 4G: todos os contornos saíam no sentido horário. O geojson-vt tomava furo por contorno e pintava tiles inteiros, o que aparecia como retângulos perto de Palmital. O arquivo foi reexportado conforme o RFC 7946.

@@ -61,3 +61,12 @@ test('série do VBP: soma os municípios ano a ano; sem dado, null', () => {
   assert.equal(somarSerie(d, ['9']), null);
   assert.equal(somarSerie(null, ['1']), null);
 });
+
+test('resumoSecretarios: município, estado e regional', async () => {
+  const { resumoSecretarios } = await import('./politicaMunicipal.js');
+  const d = { municipios: { 1: [{ secretaria: 'Secretaria da Saúde', nome: 'Fulana', mes: 9 }] }, estado: [{ cargo: 'Secretário de Estado da Fazenda - SEFA', nome: 'X' }] };
+  assert.equal(resumoSecretarios(d, ['1']).lista.length, 1);
+  assert.equal(resumoSecretarios(d, ['2']).lista, null);
+  assert.equal(resumoSecretarios(d, ['1', '2', '3'], 3).tipo, 'estado');
+  assert.equal(resumoSecretarios(d, ['1', '2'], 3), null);
+});

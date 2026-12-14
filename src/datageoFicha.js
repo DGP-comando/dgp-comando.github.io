@@ -51,7 +51,7 @@ import { aberto, agruparSecoes, secaoRecolhivel } from './fichaGrupos.js';
 import { registrar } from './data/acessoLog.js';
 import { getIpardes } from './data/ipardes.js';
 import { IPARDES_SECTIONS } from './datageoFichaIpardes.js';
-import { getCamaras, prefeitosPorPartido } from './data/politicaMunicipal.js';
+import { getCamaras, prefeitosPorPartido, getSecretarios } from './data/politicaMunicipal.js';
 import { getVbpSerie } from './data/vbpSerie.js';
 import { getResumosCamadas, somarPopulacao } from './data/resumosCamadas.js';
 import { getCoberturaRelevo } from './data/coberturaRelevo.js';
@@ -1068,6 +1068,32 @@ const SECTIONS = {
     return section('Câmara de Vereadores · TSE', rows.join(''));
   },
 
+  /** Secretários do executivo: municipal (ordenadores no TCE-PR) ou estadual. */
+  secretarios({ secretarios: s }) {
+    if (!s) return null;
+    const MESES = ['', 'jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+    const linha = (rot, nome, extra = '') =>
+      `<div class="fx-ver-row"><span class="fx-ver-nome" title="${esc(rot)}">${esc(rot)}</span>` +
+      `<span class="fx-ver-par" style="flex:1 1 auto;text-align:right">${esc(nome)}</span>${extra}</div>`;
+    if (s.tipo === 'estado') {
+      const curto = (c) => c.replace(/^Secret[áa]ri[oa] de Estado d[aoe]s? /, '').replace(/^Chefe d[ae] /, '');
+      return section('Secretários de Estado',
+        `<div>Primeiro escalão: <b>${fmtN(s.lista.length)}</b> cargos</div>` +
+        '<div class="fx-ver-lista">' + s.lista.map((x) => linha(curto(x.cargo), x.nome)).join('') + '</div>' +
+        `<div class="fx-dim">${esc(s.fonte)}, consultado em ${esc(s.gerado ?? '')}. A equipe muda com a posse do novo governo em jan/2027.</div>`);
+    }
+    if (!s.lista?.length) {
+      return section('Secretários municipais',
+        `<div class="fx-dim">O município não separa as despesas por secretaria no TCE-PR (ou o prefeito ordena todas), então não há como listar os secretários por esta fonte. ${esc(s.fonte ?? '')}</div>`);
+    }
+    const curto = (t) => t.replace(/^Secretaria (Municipal )?(de |da |do |das |dos )?/i, '');
+    return section('Secretários municipais',
+      `<div>Secretarias com ordenador de despesa: <b>${fmtN(s.lista.length)}</b></div>` +
+      '<div class="fx-ver-lista">' + s.lista.map((x) => linha(curto(x.secretaria), x.nome,
+        `<span class="fx-ver-vot">${MESES[x.mes] ?? ''}</span>`)).join('') + '</div>' +
+      `<div class="fx-dim">${esc(s.nota ?? '')} ${esc(s.fonte ?? '')}; mês = última competência em que ordenou despesa.</div>`);
+  },
+
   noticias({ ficha }) {
     const list = Array.isArray(ficha.noticias) ? ficha.noticias : [];
     if (!list.length) return null;
@@ -1563,7 +1589,7 @@ export async function openFicha({ ibge, nome, info }) {
   // arquivos estaticos: em paralelo com o Supabase, e sem poder derrubar a
   // ficha (nenhum deles lanca).
   await renderSecoes(panel, seq, async () => {
-    const [ficha, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe, posVbp, ipd, camara, vbpSerie, camadas, cobRelevo] = await Promise.all([
+    const [ficha, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe, posVbp, ipd, camara, vbpSerie, camadas, cobRelevo, secretarios] = await Promise.all([
       fetchMunicipioFicha(ibge, nome),
       getClimaMunicipio(ibge),
       getCarMunicipio(ibge),
@@ -1591,8 +1617,9 @@ export async function openFicha({ ibge, nome, info }) {
       getVbpSerie([ibge]),
       getResumosCamadas([ibge]),
       getCoberturaRelevo([ibge]),
+      getSecretarios([ibge]),
     ]);
-    return { camadas, cobRelevo, vbpSerie, camara, ipd, posVbp, ficha, info, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
+    return { camadas, cobRelevo, secretarios, vbpSerie, camara, ipd, posVbp, ficha, info, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
   });
 }
 
@@ -1665,7 +1692,7 @@ export async function openFichaRegiao({ nome, meta, ibges }) {
   panel.querySelector('.fx-meta').textContent = meta;
   mostrarResumo(panel, []);
   await renderSecoes(panel, seq, async () => {
-    const [ind, car, info, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe, ipd, camara, infoMun, vbpSerie, camadas, cobRelevo] = await Promise.all([
+    const [ind, car, info, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe, ipd, camara, infoMun, vbpSerie, camadas, cobRelevo, secretarios] = await Promise.all([
       getIndicadores(ibges),
       getCarAgregado(ibges),
       infoAgregada(ibges),
@@ -1691,9 +1718,10 @@ export async function openFichaRegiao({ nome, meta, ibges }) {
       getVbpSerie(ibges),
       getResumosCamadas(ibges),
       getCoberturaRelevo(ibges),
+      getSecretarios(ibges),
     ]);
     const prefeitos = prefeitosPorPartido(infoMun?.municipios, ibges);
-    return { camadas, cobRelevo, vbpSerie, prefeitos, camara, ipd, ficha: {}, info, car, ind, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
+    return { camadas, cobRelevo, secretarios, vbpSerie, prefeitos, camara, ipd, ficha: {}, info, car, ind, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
   });
 }
 

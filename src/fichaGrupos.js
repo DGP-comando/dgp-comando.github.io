@@ -31,7 +31,7 @@ export const GRUPOS = Object.freeze([
   { id: 'idr', titulo: 'IDR e assistência técnica', secoes: ['territorio', 'getec', 'ursGetec', 'extensionistas'] },
   { id: 'social', titulo: 'População e indicadores sociais', secoes: ['demografia', 'ipardesProjecao', 'ipardesIdhm', 'ipardesSaude', 'ipardesEducacao', 'protecaoSocial', 'suas', 'comunidades', 'seguranca'] },
   { id: 'infra', titulo: 'Energia e conectividade', secoes: ['energia', 'conectividade'] },
-  { id: 'politica', titulo: 'Prefeituras e Câmaras de Vereadores', secoes: ['prefeitosPartido', 'camara'] },
+  { id: 'politica', titulo: 'Prefeituras, secretariado e Câmaras', secoes: ['prefeitosPartido', 'secretarios', 'camara'] },
   { id: 'noticias', titulo: 'Noticiário', secoes: ['noticias'] },
 ]);
 

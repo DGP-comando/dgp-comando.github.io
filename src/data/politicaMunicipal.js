@@ -60,3 +60,38 @@ export function prefeitosPorPartido(municipios, ibges) {
   if (!itens.length) return null;
   return { total: itens.length, semDado: ibges.length - itens.length, porPartido: contarPor(itens, 'partido') };
 }
+
+// --- secretários do executivo (scripts/build_secretarios.py) ---------------
+
+let _sec = null;
+/** secretarios-pr.json, ou null. Nunca lança; falha não fica em cache. */
+export function loadSecretarios() {
+  _sec ??= fetch('/data/secretarios-pr.json')
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null)
+    .then((d) => {
+      if (!d) _sec = null;
+      return d;
+    });
+  return _sec;
+}
+
+/**
+ * Município (1 ibge): {tipo:'municipio', lista|null, ...fontes}.
+ * Estado (todos os municípios): {tipo:'estado', lista}. Regional: null.
+ */
+export function resumoSecretarios(dados, ibges, totalEstado = 399) {
+  if (!dados || !ibges?.length) return null;
+  if (ibges.length === 1) {
+    const lista = dados.municipios?.[String(ibges[0])] ?? null;
+    return { tipo: 'municipio', lista, fonte: dados.fonteMunicipios, nota: dados.notaMunicipios, ano: dados.ano };
+  }
+  if (ibges.length >= totalEstado && dados.estado?.length) {
+    return { tipo: 'estado', lista: dados.estado, fonte: dados.fonteEstado, gerado: dados.gerado };
+  }
+  return null;
+}
+
+export async function getSecretarios(ibges) {
+  return resumoSecretarios(await loadSecretarios(), ibges);
+}
