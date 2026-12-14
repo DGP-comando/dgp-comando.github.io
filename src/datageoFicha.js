@@ -52,6 +52,7 @@ import { registrar } from './data/acessoLog.js';
 import { getIpardes } from './data/ipardes.js';
 import { IPARDES_SECTIONS } from './datageoFichaIpardes.js';
 import { getCamaras, prefeitosPorPartido } from './data/politicaMunicipal.js';
+import { getVbpSerie } from './data/vbpSerie.js';
 
 const esc = (t) =>
   String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -103,6 +104,24 @@ function barrasClasse(linhas) {
       `<span class="fx-bar-track"><span class="fx-bar-fill" style="width:${Math.round((l.n / maior) * 100)}%;background:${l.color}"></span></span>` +
       `<span class="fx-bar-val fx-bar-val-wide">${fmtN(l.n)}</span></div>`
   )).join('');
+}
+
+/**
+ * Barras verticais mínimas do VBP ano a ano (R$ correntes); o último ano em
+ * destaque, o valor de cada ano no title. Escala a partir de zero.
+ */
+function barrasSerieVbp({ anos, valores }) {
+  const maior = Math.max(...valores, 1);
+  const ultimo = anos.length - 1;
+  const cols = anos.map((ano, i) => {
+    const h = Math.max(2, Math.round((valores[i] / maior) * 100));
+    return `<span class="fx-vbp-col" title="${esc(ano)}: ${esc(fmtBRL(valores[i]))}">` +
+      `<span class="fx-vbp-trilho"><span class="fx-vbp-bar${i === ultimo ? ' is-ultimo' : ''}" style="height:${h}%"></span></span>` +
+      `<span class="fx-vbp-ano">${esc(String(ano).slice(-2))}</span></span>`;
+  }).join('');
+  const rotulo = `VBP de ${anos[0]} a ${anos[ultimo]}: de ${fmtBRL(valores[0])} a ${fmtBRL(valores[ultimo])}`;
+  return `<div class="fx-sub">VBP ${esc(anos[0])}–${esc(anos[ultimo])} <span class="fx-dim">(R$ correntes)</span></div>` +
+    `<div class="fx-vbp-serie" role="img" aria-label="${esc(rotulo)}">${cols}</div>`;
 }
 
 /** "3º de 25 na regional Cascavel · 45º de 399 no PR" (chave 'vbp' ou 'ha'). */
@@ -238,7 +257,7 @@ const SECTIONS = {
     return section('SUSAF-PR', rows.join('') + rodape);
   },
 
-  economia({ info, posVbp }) {
+  economia({ info, posVbp, vbpSerie }) {
     if (!info) return null;
     const rows = [];
     if (info.vbp) {
@@ -274,6 +293,7 @@ const SECTIONS = {
       const medias = linhaMediasHa(posVbp, valB);
       if (medias) rows.push(medias);
     }
+    if (vbpSerie) rows.push(barrasSerieVbp(vbpSerie));
     if (Array.isArray(info.produtos) && info.produtos.length) {
       const maior = info.produtos[0].valor || 1;
       rows.push('<div class="fx-sub">Top 3 produtos (2025)</div>');
@@ -1067,6 +1087,12 @@ function injectStyles() {
     #datageo-ficha .fx-bar-label-wide { flex: 0 0 118px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #datageo-ficha .fx-bar-val-wide { flex: 0 0 74px; white-space: nowrap; }
     #datageo-ficha .fx-ver-lista { margin-top: 6px; }
+    #datageo-ficha .fx-vbp-serie { display: flex; align-items: flex-end; gap: 3px; height: 56px; margin: 4px 0 6px; }
+    #datageo-ficha .fx-vbp-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; }
+    #datageo-ficha .fx-vbp-trilho { flex: 1; display: flex; align-items: flex-end; }
+    #datageo-ficha .fx-vbp-bar { display: block; width: 100%; background: rgba(34,211,238,0.45); border-radius: 2px 2px 0 0; }
+    #datageo-ficha .fx-vbp-bar.is-ultimo { background: #22d3ee; }
+    #datageo-ficha .fx-vbp-ano { font-size: 9px; color: #64748b; text-align: center; line-height: 12px; }
     #datageo-ficha .fx-ver-row { display: flex; gap: 6px; padding: 2px 0; border-bottom: 1px solid rgba(148,163,184,0.08); }
     #datageo-ficha .fx-ver-nome { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #datageo-ficha .fx-ver-par { flex: 0 0 84px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1344,7 +1370,7 @@ export async function openFicha({ ibge, nome, info }) {
   // arquivos estaticos: em paralelo com o Supabase, e sem poder derrubar a
   // ficha (nenhum deles lanca).
   await renderSecoes(panel, seq, async () => {
-    const [ficha, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe, posVbp, ipd, camara] = await Promise.all([
+    const [ficha, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe, posVbp, ipd, camara, vbpSerie] = await Promise.all([
       fetchMunicipioFicha(ibge, nome),
       getClimaMunicipio(ibge),
       getCarMunicipio(ibge),
@@ -1369,8 +1395,9 @@ export async function openFicha({ ibge, nome, info }) {
       getPosicaoVbp(ibge),
       getIpardes([ibge]),
       getCamaras([ibge]),
+      getVbpSerie([ibge]),
     ]);
-    return { camara, ipd, posVbp, ficha, info, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
+    return { vbpSerie, camara, ipd, posVbp, ficha, info, climaHist, car, ind, mod, ext, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
   });
 }
 
@@ -1443,7 +1470,7 @@ export async function openFichaRegiao({ nome, meta, ibges }) {
   panel.querySelector('.fx-meta').textContent = meta;
   mostrarResumo(panel, []);
   await renderSecoes(panel, seq, async () => {
-    const [ind, car, info, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe, ipd, camara, infoMun] = await Promise.all([
+    const [ind, car, info, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe, ipd, camara, infoMun, vbpSerie] = await Promise.all([
       getIndicadores(ibges),
       getCarAgregado(ibges),
       infoAgregada(ibges),
@@ -1466,9 +1493,10 @@ export async function openFichaRegiao({ nome, meta, ibges }) {
       getIpardes(ibges),
       getCamaras(ibges),
       loadMunicipiosInfo(),
+      getVbpSerie(ibges),
     ]);
     const prefeitos = prefeitosPorPartido(infoMun?.municipios, ibges);
-    return { prefeitos, camara, ipd, ficha: {}, info, car, ind, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
+    return { vbpSerie, prefeitos, camara, ipd, ficha: {}, info, car, ind, mod, sus, ps, gerentes, out, lic, caf, fontes, getec, fis, otto, adp, urs, coletores, vig, inpe };
   });
 }
 

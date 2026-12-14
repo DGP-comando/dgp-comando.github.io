@@ -52,3 +52,12 @@ test('arquivo real: 399 câmaras, eleitos = vagas, sem campo pessoal além de no
   // Curitiba tem 38 cadeiras.
   assert.equal(d.municipios['4106902'].vagas, 38);
 });
+
+import { somarSerie } from './vbpSerie.js';
+
+test('série do VBP: soma os municípios ano a ano; sem dado, null', () => {
+  const d = { anos: [2024, 2025], fonte: 'SEAB', municipios: { 1: [10, 20], 2: [1, 2] } };
+  assert.deepEqual(somarSerie(d, ['1', '2', '9']), { anos: [2024, 2025], valores: [11, 22], fonte: 'SEAB' });
+  assert.equal(somarSerie(d, ['9']), null);
+  assert.equal(somarSerie(null, ['1']), null);
+});

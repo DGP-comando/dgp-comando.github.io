@@ -6,6 +6,25 @@
 
 ---
 
+## Sessão 2026-12-14: prefeitos e câmaras (TSE) e série de 10 anos do VBP
+
+- Ficha do estado e da regional: seção "Prefeitos por partido" (de
+  municipios-info.json, sem arquivo novo). Estado: 398 prefeitos em 15
+  partidos, 1 município sem dado (o mesmo que o teste já tolera).
+- Ficha municipal: grupo "Prefeituras e Câmaras de Vereadores" com os
+  vereadores eleitos em 2024, partido e votos. No estado e na regional, a
+  bancada somada por partido. Fonte: JSON de resultados do TSE (cargo 13),
+  `scripts/build_camaras_municipais.py` -> `public/data/camaras-municipais-pr.json`
+  (399 câmaras, 3.905 vereadores, eleitos = vagas em todas). Só nome de urna,
+  partido, votos e situação; data de nascimento e nome civil ficam fora.
+  É o resultado da eleição, não a composição atual (licenças e suplentes).
+- VBP: barras dos últimos 10 anos (2016-2025, R$ correntes) abaixo do VBP/ha,
+  em município, regional e estado. `scripts/build_vbp_serie.py` lê o
+  vbp-parana local -> `public/data/vbp-serie-municipios.json` (43 KB);
+  2024 e 2025 batem com o VBP de municipios-info.json.
+
+---
+
 ## Sessão 2026-12-13: resumos das bases restritas para o usuário externo
 
 Pedido (handoff da sessão "Planeje Posts 2027 Além Paraná", confirmado pelo
