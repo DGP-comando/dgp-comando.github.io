@@ -9678,6 +9678,36 @@ body.apresentacao-mode #first-run-launcher:not([data-step="inicio"]).visible {
   background: transparent;
   color: var(--text-secondary);
 }
+/* Aviso de mudança de endereço (src/avisoMudanca.js) */
+.login-form.aviso-mudanca {
+  width: min(440px, calc(100vw - 32px));
+  text-align: center;
+}
+.aviso-mudanca-titulo {
+  margin: 0;
+  font: 600 20px/1.3 var(--font-sans);
+  color: var(--text-primary);
+}
+.aviso-mudanca-url {
+  margin: 0;
+  font: 13px/1.5 var(--font-mono);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.aviso-mudanca-ir {
+  padding: 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--btn-radius);
+  background: var(--accent-dim);
+  color: var(--text-primary);
+  font: 600 14px var(--font-sans);
+  text-decoration: none;
+}
+.aviso-mudanca-ir:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 #usuarios-dialog {
   margin: auto;
   padding: 24px;

@@ -36,6 +36,7 @@ import { installRenderGovernor } from './renderGovernor.js';
 import { installScopeMask } from './scopeMask.js';
 import { initFirstRunExperience } from './firstRunExperience.js';
 import { apresentacaoPedida, initApresentacao } from './apresentacao.js';
+import { avisarMudanca } from './avisoMudanca.js';
 import { requireLogin } from './datageoLogin.js';
 import { registrar } from './data/acessoLog.js';
 import { initAnalytics } from './datageoAnalytics.js';
@@ -350,4 +351,4 @@ async function init(user = null) {
 // `?semlogin` só no servidor de desenvolvimento, para QA de navegador sem
 // credencial (as camadas do Supabase ficam vazias; as estáticas carregam).
 const skipLogin = import.meta.env.DEV && new URLSearchParams(location.search).has('semlogin');
-(skipLogin ? Promise.resolve() : requireLogin()).then(init);
+(skipLogin ? Promise.resolve() : avisarMudanca().then(requireLogin)).then(init);
